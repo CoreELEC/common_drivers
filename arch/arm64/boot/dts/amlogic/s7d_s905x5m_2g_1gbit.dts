@@ -43,3 +43,7 @@
 	internal_phy = <2>;
 	cali_val = <0x290000>;
 };
+
+&internal_ephy {
+	status = "disabled";
+};
