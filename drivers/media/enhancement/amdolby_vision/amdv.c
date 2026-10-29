@@ -5513,6 +5513,8 @@ static int amdv_policy_process_v1(struct vframe_s *vf,
 			mode_change = 1;
 		}
 	} else if (dolby_vision_policy == AMDV_FORCE_OUTPUT_MODE) {
+		/* pairs with smp_wmb() in set_amdv_policy() */
+		smp_rmb();
 		if (force_mode == AMDV_OUTPUT_MODE_IPT || force_mode == AMDV_OUTPUT_MODE_IPT_TUNNEL) {
 			if ((vinfo && sink_support_dv(vinfo) && is_match_amdv_attr()) ||
 				debug_force_mode) {
@@ -5964,6 +5966,8 @@ static int amdv_policy_process_v2_stb(struct vframe_s *vf,
 			mode_change = 1;
 		}
 	} else if (dolby_vision_policy == AMDV_FORCE_OUTPUT_MODE) {
+		/* pairs with smp_wmb() in set_amdv_policy() */
+		smp_rmb();
 		if (force_mode == AMDV_OUTPUT_MODE_IPT || force_mode == AMDV_OUTPUT_MODE_IPT_TUNNEL) {
 			if (src_format == FORMAT_HDR10PLUS && vinfo && sink_support_hdr10_plus(vinfo))
 			{
@@ -15958,8 +15962,22 @@ EXPORT_SYMBOL(get_amdv_ll_policy);
 
 void set_amdv_policy(int policy)
 {
-	if (!load_fixed_setting && !ignore_ext_policy)
+	if (!load_fixed_setting && !ignore_ext_policy) {
+		/* keep the output under way until userspace writes a forced mode */
+		if (policy == AMDV_FORCE_OUTPUT_MODE &&
+		    dolby_vision_policy != AMDV_FORCE_OUTPUT_MODE) {
+			u32 mode = READ_ONCE(dolby_vision_mode);
+			u32 target = READ_ONCE(amdv_target_mode);
+
+			/* a pending start heads to its target */
+			if (target != mode && target != AMDV_OUTPUT_MODE_BYPASS)
+				mode = target;
+			force_mode = mode;
+			/* the engine must not see the policy before the mode */
+			smp_wmb();
+		}
 		dolby_vision_policy = policy;
+	}
 
 	if (debug_dolby & 1)
 		pr_info("set policy %d, %d\n", policy, dolby_vision_policy);
