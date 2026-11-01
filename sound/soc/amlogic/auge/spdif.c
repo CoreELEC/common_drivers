@@ -81,6 +81,7 @@ struct aml_spdif {
 	int irq_spdifin;
 	struct toddr *tddr;
 	struct frddr *fddr;
+	snd_pcm_sframes_t fddr_delay;
 
 	unsigned int id;
 	struct spdif_chipinfo *chipinfo;
@@ -1197,14 +1198,16 @@ static snd_pcm_uframes_t aml_spdif_pointer(struct snd_soc_component *component,
 {
 	struct snd_pcm_runtime *runtime = substream->runtime;
 	struct aml_spdif *p_spdif = runtime->private_data;
-	unsigned int addr, start_addr;
+	unsigned int addr, start_addr, fill;
 	snd_pcm_uframes_t frames;
 
 	start_addr = runtime->dma_addr;
-	if (substream->stream == SNDRV_PCM_STREAM_PLAYBACK)
-		addr = aml_frddr_get_position(p_spdif->fddr);
-	else
+	if (substream->stream == SNDRV_PCM_STREAM_PLAYBACK) {
+		addr = aml_frddr_get_position_fill(p_spdif->fddr, &fill);
+		p_spdif->fddr_delay = bytes_to_frames(runtime, fill);
+	} else {
 		addr = aml_toddr_get_position(p_spdif->tddr);
+	}
 
 	frames = bytes_to_frames(runtime, addr - start_addr);
 	if (frames > runtime->buffer_size)
@@ -1539,6 +1542,7 @@ static int aml_dai_spdif_trigger(struct snd_pcm_substream *substream, int cmd,
 			if (p_spdif->chipinfo->async_fifo)
 				aml_frddr_check(p_spdif->fddr);
 			aml_frddr_enable(p_spdif->fddr, 0);
+			runtime->delay = 0;
 		} else {
 			bool toddr_stopped = false;
 			if (p_spdif->id == 0) {
@@ -1805,6 +1809,17 @@ static int aml_dai_set_spdif_sysclk(struct snd_soc_dai *cpu_dai,
 	return 0;
 }
 
+static snd_pcm_sframes_t aml_dai_spdif_delay(struct snd_pcm_substream *substream,
+					     struct snd_soc_dai *cpu_dai)
+{
+	struct aml_spdif *p_spdif = snd_soc_dai_get_drvdata(cpu_dai);
+
+	if (substream->stream != SNDRV_PCM_STREAM_PLAYBACK)
+		return 0;
+
+	return p_spdif->fddr_delay;
+}
+
 static const struct snd_soc_dai_ops aml_dai_spdif_ops = {
 	.startup = aml_dai_spdif_startup,
 	.shutdown = aml_dai_spdif_shutdown,
@@ -1813,6 +1828,7 @@ static const struct snd_soc_dai_ops aml_dai_spdif_ops = {
 	.hw_params = aml_dai_spdif_hw_params,
 	.hw_free   = aml_dai_spdif_hw_free,
 	.set_sysclk = aml_dai_set_spdif_sysclk,
+	.delay = aml_dai_spdif_delay,
 };
 
 #define AML_DAI_SPDIF_RATES	(SNDRV_PCM_RATE_32000 |\

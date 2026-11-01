@@ -64,6 +64,7 @@ struct extn {
 
 	struct toddr *tddr;
 	struct frddr *fddr;
+	snd_pcm_sframes_t fddr_delay;
 
 	int sysclk_freq;
 
@@ -386,14 +387,16 @@ static snd_pcm_uframes_t extn_pointer(struct snd_soc_component *component,
 {
 	struct snd_pcm_runtime *runtime = substream->runtime;
 	struct extn *p_extn = runtime->private_data;
-	unsigned int addr, start_addr;
+	unsigned int addr, start_addr, fill;
 	snd_pcm_uframes_t frames;
 
 	start_addr = runtime->dma_addr;
-	if (substream->stream == SNDRV_PCM_STREAM_PLAYBACK)
-		addr = aml_frddr_get_position(p_extn->fddr);
-	else
+	if (substream->stream == SNDRV_PCM_STREAM_PLAYBACK) {
+		addr = aml_frddr_get_position_fill(p_extn->fddr, &fill);
+		p_extn->fddr_delay = bytes_to_frames(runtime, fill);
+	} else {
 		addr = aml_toddr_get_position(p_extn->tddr);
+	}
 
 	frames = bytes_to_frames(runtime, addr - start_addr);
 	if (frames > runtime->buffer_size)
@@ -662,6 +665,7 @@ static int extn_dai_trigger(struct snd_pcm_substream *substream, int cmd,
 			dev_info(substream->pcm->card->dev, "External Playback disable\n");
 
 			aml_frddr_enable(p_extn->fddr, false);
+			substream->runtime->delay = 0;
 		} else {
 			bool toddr_stopped = false;
 
@@ -715,11 +719,23 @@ static int extn_dai_set_sysclk(struct snd_soc_dai *cpu_dai,
 	return 0;
 }
 
+static snd_pcm_sframes_t extn_dai_delay(struct snd_pcm_substream *substream,
+					struct snd_soc_dai *cpu_dai)
+{
+	struct extn *p_extn = snd_soc_dai_get_drvdata(cpu_dai);
+
+	if (substream->stream != SNDRV_PCM_STREAM_PLAYBACK)
+		return 0;
+
+	return p_extn->fddr_delay;
+}
+
 static struct snd_soc_dai_ops extn_dai_ops = {
 	.prepare = extn_dai_prepare,
 	.trigger = extn_dai_trigger,
 	.hw_params = extn_dai_hw_params,
 	.set_sysclk = extn_dai_set_sysclk,
+	.delay = extn_dai_delay,
 };
 
 static struct snd_soc_dai_driver extn_dai[] = {
