@@ -139,6 +139,7 @@ struct aml_tdm {
 	unsigned int clk_sel;
 	struct toddr *tddr;
 	struct frddr *fddr;
+	snd_pcm_sframes_t fddr_delay;
 
 	struct tdm_chipinfo *chipinfo;
 	/* share buffer with module */
@@ -1574,14 +1575,16 @@ static snd_pcm_uframes_t aml_tdm_pointer(struct snd_soc_component *component,
 {
 	struct snd_pcm_runtime *runtime = substream->runtime;
 	struct aml_tdm *p_tdm = runtime->private_data;
-	unsigned int addr, start_addr;
+	unsigned int addr, start_addr, fill;
 	snd_pcm_uframes_t frames;
 
 	start_addr = runtime->dma_addr;
-	if (substream->stream == SNDRV_PCM_STREAM_PLAYBACK)
-		addr = aml_frddr_get_position(p_tdm->fddr);
-	else
+	if (substream->stream == SNDRV_PCM_STREAM_PLAYBACK) {
+		addr = aml_frddr_get_position_fill(p_tdm->fddr, &fill);
+		p_tdm->fddr_delay = bytes_to_frames(runtime, fill);
+	} else {
 		addr = aml_toddr_get_position(p_tdm->tddr);
+	}
 
 	frames = bytes_to_frames(runtime, addr - start_addr);
 	if (frames > runtime->buffer_size)
@@ -2320,6 +2323,7 @@ static int aml_soc_tdm_trigger(struct snd_soc_component *component,
 				aml_frddr_check(p_tdm->fddr);
 
 			aml_frddr_enable(p_tdm->fddr, false);
+			runtime->delay = 0;
 
 			for (i = 0; i < 2; i++) {
 				if (substream->pcm->card && substream->pcm->streams[i].chmap_kctl)
@@ -2610,6 +2614,17 @@ static int aml_set_default_tdm_clk(struct aml_tdm *p_tdm)
 	return 0;
 }
 
+static snd_pcm_sframes_t aml_dai_tdm_delay(struct snd_pcm_substream *substream,
+					   struct snd_soc_dai *cpu_dai)
+{
+	struct aml_tdm *p_tdm = snd_soc_dai_get_drvdata(cpu_dai);
+
+	if (substream->stream != SNDRV_PCM_STREAM_PLAYBACK)
+		return 0;
+
+	return p_tdm->fddr_delay;
+}
+
 static struct snd_soc_dai_ops aml_dai_tdm_ops = {
 	.prepare = aml_dai_tdm_prepare,
 	.hw_params = aml_dai_tdm_hw_params,
@@ -2619,6 +2634,7 @@ static struct snd_soc_dai_ops aml_dai_tdm_ops = {
 	.set_clkdiv = aml_dai_set_clkdiv,
 	.set_tdm_slot = aml_dai_set_tdm_slot,
 	.mute_stream = aml_dai_tdm_mute_stream,
+	.delay = aml_dai_tdm_delay,
 };
 
 #define AML_DAI_TDM_RATES		(SNDRV_PCM_RATE_32000 |\
