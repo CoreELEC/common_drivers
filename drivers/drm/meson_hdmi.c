@@ -247,12 +247,26 @@ static bool meson_hdmitx_test_color_attr(struct am_hdmi_tx *am_hdmi,
 		return true;
 }
 
-static bool is_amdv_output_dv(void)
+static bool is_amdv_output_dv(struct hdmitx_common *common,
+			      const struct drm_display_mode *drm_mode)
 {
-	int mode = get_amdv_target_mode();
+	bool interlaced = drm_mode->flags & DRM_MODE_FLAG_INTERLACE;
+	struct vout_device_s dev = {};
+	struct vinfo_s next = {
+		.name = (char *)drm_mode->name,
+		.height = drm_mode->vdisplay,
+		.field_height = interlaced ? drm_mode->vdisplay / 2 : drm_mode->vdisplay,
+		.vout_device = &dev,
+	};
+	int mode;
 
-	return is_amdv_enable() &&
-	       mode != AMDV_OUTPUT_MODE_HDR10 &&
+	if (!is_amdv_enable())
+		return false;
+
+	hdmitx_set_hdr_priority(common, common->hdr_priority, &next.hdr_info, &next.dv_info);
+	mode = get_amdv_mode_for(&next);
+
+	return mode != AMDV_OUTPUT_MODE_HDR10 &&
 	       mode != AMDV_OUTPUT_MODE_SDR10 &&
 	       mode != AMDV_OUTPUT_MODE_SDR8;
 }
@@ -269,6 +283,7 @@ static int meson_hdmitx_decide_color_attr
 	char* colour_sampling[] = {"RGB","YUV422","YUV444","YUV420"};
 	struct hdmitx_color_attr fmt_attr = {};
 	const char *attr_str = get_hdmitx_boot_params()->color_attr;
+	bool dv_output = is_amdv_output_dv(common, &crtc_state->base.adjusted_mode);
 
 	if (!outputmode) {
 		DRM_ERROR("current mode empty.\n");
@@ -293,7 +308,7 @@ static int meson_hdmitx_decide_color_attr
 	// try autoselect
 	// check if any colour subsampling is set
 	// force colour subsampling when DV mode
-	if (is_amdv_output_dv()) {
+	if (dv_output) {
 		int cs = attr->colorformat;
 		if (get_amdv_ll_policy() == 0 /* DOLBY_VISION_LL_DISABLE */) {
 			attr->colorformat = HDMI_COLORSPACE_YUV444;
@@ -336,7 +351,7 @@ static int meson_hdmitx_decide_color_attr
 
 	// check for bit colourdepth limit
 	// force bit colourdepth when DV mode
-	if (is_amdv_output_dv()) {
+	if (dv_output) {
 		int cd = bitdepth_to_colordepth(attr->bitdepth);
 		if (get_amdv_ll_policy() == 0 /* DOLBY_VISION_LL_DISABLE */) {
 			attr->bitdepth = colordepth_to_bitdepth(COLORDEPTH_24B);
