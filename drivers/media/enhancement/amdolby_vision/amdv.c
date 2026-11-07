@@ -3854,8 +3854,10 @@ void dv_inst_unmap(int inst)
 		clear_dolby_vision_wait();
 	}
 
-	if (!multi_dv_mode)
+	if (!multi_dv_mode) {
+		amdv_src_format = 0;
 		return;
+	}
 
 	pr_info("dv_unmap %d\n", inst);
 
@@ -3864,6 +3866,7 @@ void dv_inst_unmap(int inst)
 	if (dv_inst_valid(inst) && dv_inst[inst].mapped) {
 		dv_inst[inst].mapped = false;
 		last_unmap_id = inst;
+		dv_inst[inst].amdv_src_format = 0;
 		dv_inst[inst].amdv_wait_init = false;
 		dv_inst[inst].amdv_wait_count = 0;
 		{
@@ -9852,7 +9855,8 @@ int amdv_parse_metadata_v1(struct vframe_s *vf,
 
 	check_format = src_format;
 	if (vf) {
-		update_src_format(check_format, vf);
+		if (toggle_mode != 2)
+			update_src_format(check_format, vf);
 		last_current_format = check_format;
 	}
 
@@ -11698,7 +11702,8 @@ int amdv_parse_metadata_v2_stb(struct vframe_s *vf,
 
 	check_format = src_format;
 	if (vf) {
-		update_src_format(check_format, vf);
+		if (toggle_mode != 2)
+			update_src_format(check_format, vf);
 		last_current_format = check_format;
 	}
 
