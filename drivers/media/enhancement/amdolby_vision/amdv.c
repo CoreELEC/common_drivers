@@ -3949,7 +3949,7 @@ static int amdv_policy_process_v1(struct vframe_s *vf,
 			w = vf->width;
 			h = vf->height;
 		}
-		if ((w > 4096 || h > 2160) &&
+		if ((w > 4096 || h > 2205) &&
 			!support_8k_amdv())  {
 			if (dolby_vision_mode !=
 				AMDV_OUTPUT_MODE_BYPASS) {
@@ -4353,7 +4353,7 @@ static int amdv_policy_process_v2_stb(struct vframe_s *vf,
 			w = vf->width;
 			h = vf->height;
 		}
-		if ((w > 4096 || h > 2160) &&
+		if ((w > 4096 || h > 2205) &&
 			!support_8k_amdv())  {
 			if (dolby_vision_mode !=
 				AMDV_OUTPUT_MODE_BYPASS) {
@@ -14213,7 +14213,7 @@ int get_amdv_hdr_policy(struct vframe_s *vf)
 			w = vf->width;
 			h = vf->height;
 		}
-		if ((w > 4096 || h > 2160) && !support_8k_amdv())
+		if ((w > 4096 || h > 2205) && !support_8k_amdv())
 			ret = 0;
 	};
 
