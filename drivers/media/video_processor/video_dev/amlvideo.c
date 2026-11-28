@@ -654,6 +654,13 @@ static int vidioc_dqbuf(struct file *file, void *priv, struct v4l2_buffer *p)
 		p->timecode.type = dev->vf->width;
 		p->timecode.flags = dev->vf->height;
 	}
+
+	if ((dev->vf->type & VIDTYPE_INTERLACE_BOTTOM) == VIDTYPE_INTERLACE_BOTTOM)
+		p->field = V4L2_FIELD_BOTTOM;
+	else if (dev->vf->type & VIDTYPE_INTERLACE_BOTTOM)
+		p->field = V4L2_FIELD_TOP;
+	else
+		p->field = V4L2_FIELD_NONE;
 dqbuf_done:
 	p->index = omx_freerun_index++;
 	p->sequence = dev->frame_num++;
