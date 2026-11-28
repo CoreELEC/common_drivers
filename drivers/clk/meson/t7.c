@@ -246,9 +246,9 @@ static struct clk_regmap t7_mclk_pll_div = {
 };
 
 
-static const struct pll_params_table t7_hifi_pll_table[] = {
-	PLL_PARAMS_OD(163, 1, 3), /* DCO = 3932.16M */
-	{ /* sentinel */  }
+static const struct pll_mult_range t7_hifi_pll_m = {
+	.min = 125,
+	.max = 250,
 };
 
 /*
@@ -300,7 +300,7 @@ static struct clk_regmap t7_hifi_pll = {
 			.shift   = 29,
 			.width   = 1,
 		},
-		.table = t7_hifi_pll_table,
+		.range = &t7_hifi_pll_m,
 		.od_max = 3,
 		.init_regs = t7_hifi_init_regs,
 		.init_count = ARRAY_SIZE(t7_hifi_init_regs),
