@@ -528,6 +528,13 @@ static int vidioc_dqbuf(struct file *file, void *priv, struct v4l2_buffer *p)
 	if (dev->vf->next_vf_pts_valid)
 		dev->vf->next_vf_pts = next_vf->pts;
 
+	if ((dev->vf->type & VIDTYPE_INTERLACE_BOTTOM) == VIDTYPE_INTERLACE_BOTTOM)
+		p->field = V4L2_FIELD_BOTTOM;
+	else if (dev->vf->type & VIDTYPE_INTERLACE_BOTTOM)
+		p->field = V4L2_FIELD_TOP;
+	else
+		p->field = V4L2_FIELD_NONE;
+
 	p->timestamp.tv_sec = pts_us64 >> 32;
 	p->timestamp.tv_usec = pts_us64 & 0xFFFFFFFF;
 	dev->last_pts_us64 = pts_us64;
