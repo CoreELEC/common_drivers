@@ -14,7 +14,7 @@
 		};
 
 		codec_mm_cma:linux,codec_mm_cma {
-			size = <0x0 0x1b000000>;
+			size = <0x0 0x20000000>;
 		};
 	};
 

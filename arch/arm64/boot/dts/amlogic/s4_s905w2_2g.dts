@@ -9,12 +9,6 @@
 		linux,usable-memory = <0x0 0x0 0x0 0x80000000>;
 	};
 
-	reserved-memory {
-		codec_mm_cma:linux,codec_mm_cma {
-			size = <0x0 0x0d000000>;
-		};
-	};
-
 	gpio_keypad {
 		status = "disabled";
 	};
