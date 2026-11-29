@@ -23,7 +23,6 @@
 #include <linux/clk-provider.h>
 #include <linux/regulator/consumer.h>
 #include <linux/clk-provider.h>
-#include <sound/tlv.h>
 
 #include <linux/amlogic/pm.h>
 #include <linux/amlogic/clk_measure.h>
@@ -32,7 +31,6 @@
 #include <linux/amlogic/media/vout/hdmi_tx_ext.h>
 #include <linux/amlogic/media/sound/aout_notify.h>
 #include <linux/amlogic/cpu_version.h>
-#include <linux/mutex.h>
 #ifdef CONFIG_AMLOGIC_ZAPPER_CUT
 #include <asm/div64.h>
 #include <linux/math64.h>
@@ -66,7 +64,6 @@ static snd_pcm_uframes_t aml_tdm_pointer(struct snd_soc_component *component,
 struct channel_speaker_allocation {
         int channels;
         int chmap_layout;
-        int speakers[8];
 };
 
 #define NL	SNDRV_CHMAP_UNKNOWN
@@ -89,12 +86,19 @@ struct channel_speaker_allocation {
 #define TC	SNDRV_CHMAP_TC
 #define FCH	SNDRV_CHMAP_TFC
 
+static const struct snd_pcm_chmap_elem tdm_playback_chmaps[] = {
+	{ .channels = 2, .map = { FL, FR } },
+	{ .channels = 4, .map = { FL, FR, LFE, FC } },
+	{ .channels = 6, .map = { FL, FR, LFE, FC, RL, RR } },
+	{ .channels = 8, .map = { FL, FR, LFE, FC, RL, RR, RLC, RRC } },
+	{ }
+};
+
 static struct channel_speaker_allocation channel_allocations[] = {
-//                                            channel:   7,    6,   5,   4,   3,    2,   1,   0
-{ .channels = 2,  .chmap_layout = 0x00,  .speakers = {                                  FR,  FL } }, // AE_CH_LAYOUT_2_0
-{ .channels = 4,  .chmap_layout = 0x03,  .speakers = {                       FC,  LFE,  FR,  FL } }, // AE_CH_LAYOUT_3_1
-{ .channels = 6,  .chmap_layout = 0x0b,  .speakers = {             RR,  RL,  FC,  LFE,  FR,  FL } }, // AE_CH_LAYOUT_5_1
-{ .channels = 8,  .chmap_layout = 0x13,  .speakers = { RRC,  RLC,  RR,  RL,  FC,  LFE,  FR,  FL } }, // AE_CH_LAYOUT_7_1
+{ .channels = 2,  .chmap_layout = 0x00 }, // AE_CH_LAYOUT_2_0
+{ .channels = 4,  .chmap_layout = 0x03 }, // AE_CH_LAYOUT_3_1
+{ .channels = 6,  .chmap_layout = 0x0b }, // AE_CH_LAYOUT_5_1
+{ .channels = 8,  .chmap_layout = 0x13 }, // AE_CH_LAYOUT_7_1
 };
 
 static void dump_pcm_setting(struct pcm_setting *setting)
@@ -1802,8 +1806,23 @@ static int tdm_copy_user(struct snd_soc_component *component,
 static int aml_soc_tdm_trigger(struct snd_soc_component *component,
 		struct snd_pcm_substream *substream, int cmd);
 
+static int aml_tdm_new(struct snd_soc_component *component,
+		       struct snd_soc_pcm_runtime *rtd)
+{
+	struct snd_soc_dai *cpu_dai = asoc_rtd_to_cpu(rtd, 0);
+
+	if (!rtd->pcm->streams[SNDRV_PCM_STREAM_PLAYBACK].substream)
+		return 0;
+
+	return snd_pcm_add_chmap_ctls(rtd->pcm, SNDRV_PCM_STREAM_PLAYBACK,
+				      tdm_playback_chmaps,
+				      min(8U, cpu_dai->driver->playback.channels_max),
+				      0, NULL);
+}
+
 static const struct snd_soc_component_driver aml_tdm_component = {
 	.name           = DRV_NAME,
+	.pcm_construct  = aml_tdm_new,
 
 	.open = aml_tdm_open,
 	.close = aml_tdm_close,
@@ -1838,172 +1857,13 @@ static void set_aud_param_ch_status(struct iec958_chsts *chsts,
 	}
 }
 
-static int aml_dai_tdm_chmap_ctl_tlv(struct snd_kcontrol *kcontrol, int op_flag,
-                                     unsigned int size, unsigned int __user *tlv)
-{
-	unsigned int __user *dst;
-	int count = 0;
-	int i;
-
-	if (size < 8)
-		return -ENOMEM;
-
-	if (put_user(SNDRV_CTL_TLVT_CONTAINER, tlv))
-		return -EFAULT;
-
-	size -= 8;
-	dst = tlv + 2;
-
-	for (i = 0; i < ARRAY_SIZE(channel_allocations); i++)
-	{
-		struct channel_speaker_allocation *ch = &channel_allocations[i];
-		int chs_bytes;
-		int c;
-
-		chs_bytes = ch->channels * 4;
-
-		if (size < 8)
-			return -ENOMEM;
-
-		if (put_user(SNDRV_CTL_TLVT_CHMAP_FIXED, dst) ||
-		    put_user(chs_bytes, dst + 1))
-			return -EFAULT;
-
-		dst += 2;
-		size -= 8;
-		count += 8;
-
-		if (size < chs_bytes)
-			return -ENOMEM;
-
-		size -= chs_bytes;
-		count += chs_bytes;
-
-		for (c = ch->channels - 1; c >= 0; c--)
-		{
-			int sp = ch->speakers[c];
-			if (sp)
-			{
-				if (put_user(sp, dst))
-					return -EFAULT;
-				dst++;
-			}
-		}
-	}
-
-	if (put_user(count, tlv + 1))
-		return -EFAULT;
-
-	return 0;
-}
-
-static int aml_dai_tdm_chmap_ctl_get(struct snd_kcontrol *kcontrol,
-                                     struct snd_ctl_elem_value *ucontrol)
-{
-
-	struct snd_pcm_chmap *info = snd_kcontrol_chip(kcontrol);
-	struct aml_chmap *prtd = info->private_data;
-	struct channel_speaker_allocation *ch = NULL;
-	int res = 0, layout, channel;
-
-	if (mutex_lock_interruptible(&prtd->chmap_lock))
-		return -EINTR;
-
-	for (layout = 0; layout < ARRAY_SIZE(channel_allocations); layout++)
-	{
-		ch = &channel_allocations[layout];
-		if (prtd->chmap_layout == ch->chmap_layout)
-			break;
-		ch = NULL;
-	}
-
-	if (ch)
-	{
-		for (channel = 0; channel < ch->channels; channel++)
-			ucontrol->value.integer.value[ch->channels - channel - 1] = ch->speakers[channel];
-	}
-
-	mutex_unlock(&prtd->chmap_lock);
-	return res;
-}
-
-static int aml_dai_tdm_chmap_ctl_put(struct snd_kcontrol *kcontrol,
-                                     struct snd_ctl_elem_value *ucontrol)
-{
-	struct snd_pcm_chmap *info = snd_kcontrol_chip(kcontrol);
-	unsigned int idx = snd_ctl_get_ioffidx(kcontrol, &ucontrol->id);
-	struct snd_pcm_substream *substream = snd_pcm_chmap_substream(info, idx);
-	struct aml_chmap *prtd = info->private_data;
-	struct snd_pcm_runtime *runtime = substream->runtime;
-	int res = 0, channel, layout, matches, matched_layout;
-
-	if (mutex_lock_interruptible(&prtd->chmap_lock))
-		return -EINTR;
-
-	// now check if the channel setup matches one of our layouts
-	for (layout = 0; layout < ARRAY_SIZE(channel_allocations); layout++)
-	{
-		struct channel_speaker_allocation *ch = &channel_allocations[layout];
-
-		if (substream->runtime->channels != ch->channels)
-			continue;
-
-		matches = 1;
-		for (channel = 0; channel < substream->runtime->channels; channel++)
-		{
-			if (ucontrol->value.integer.value[channel] != ch->speakers[substream->runtime->channels - channel - 1])
-			{
-				matches = 0;
-				break;
-			}
-		}
-
-		if (matches)
-		{
-			matched_layout = ch->chmap_layout;
-			break;
-		}
-	}
-
-	// default to first layout if we didnt find any
-	if (!matches)
-		matched_layout = 0;
-
-	pr_info("Setting a %d channel layout matching layout #%d\n", runtime->channels, matched_layout);
-
-	prtd->chmap_layout = matched_layout;
-
-	mutex_unlock(&prtd->chmap_lock);
-	return res;
-}
-
-static struct snd_kcontrol *aml_dai_tdm_chmap_kctrl_get(struct snd_pcm_substream *substream)
-{
-	int str;
-
-	if ((substream) && (substream->pcm))
-	{
-		for (str = 0; str < 2; str++)
-		{
-			if (substream->pcm->streams[str].chmap_kctl)
-				return substream->pcm->streams[str].chmap_kctl;
-		}
-	}
-
-	return NULL;
-}
-
 static int aml_dai_tdm_prepare(struct snd_pcm_substream *substream,
 			       struct snd_soc_dai *cpu_dai)
 {
-	int ret = 0, i;
+	int i;
 	struct snd_pcm_runtime *runtime = substream->runtime;
 	struct snd_soc_pcm_runtime *rtd = substream->private_data;
 	struct aml_tdm *p_tdm = snd_soc_dai_get_drvdata(cpu_dai);
-	struct snd_pcm_chmap *chmap;
-	struct snd_kcontrol *kctl;
-	struct snd_pcm_chmap *info;
-	struct aml_chmap *prtd;
 	int bit_depth, separated = 0;
 
 	bit_depth = snd_pcm_format_width(runtime->format);
@@ -2055,12 +1915,11 @@ static int aml_dai_tdm_prepare(struct snd_pcm_substream *substream,
 					break;
 			}
 
-			if ((kctl = aml_dai_tdm_chmap_kctrl_get(substream)) != NULL)
-			{
-				if ((info = snd_kcontrol_chip(kctl)) != NULL)
-				{
-					prtd = info->private_data;
-					aud_param.chmap_layout = prtd->chmap_layout;
+			for (i = 0; i < ARRAY_SIZE(channel_allocations); i++) {
+				if (channel_allocations[i].channels == aud_param.chs) {
+					aud_param.chmap_layout =
+						channel_allocations[i].chmap_layout;
+					break;
 				}
 			}
 
@@ -2116,36 +1975,6 @@ static int aml_dai_tdm_prepare(struct snd_pcm_substream *substream,
 			bit_depth - 1,
 			tdmout_get_frddr_type(bit_depth));
 		aml_frddr_select_dst(fr, dst);
-		// Alsa Channel Mapping API handling
-		if (!aml_dai_tdm_chmap_kctrl_get(substream))
-		{
-			ret = snd_pcm_add_chmap_ctls(substream->pcm, SNDRV_PCM_STREAM_PLAYBACK, NULL, 8, 0, &chmap);
-
-			if (ret < 0)
-			{
-				pr_err("aml_dai_tdm_startup error %d\n", ret);
-				goto out;
-			}
-
-			kctl = chmap->kctl;
-			for (i = 0; i < kctl->count; i++)
-				kctl->vd[i].access |= SNDRV_CTL_ELEM_ACCESS_WRITE;
-
-			kctl->get = aml_dai_tdm_chmap_ctl_get;
-			kctl->put = aml_dai_tdm_chmap_ctl_put;
-			kctl->tlv.c = aml_dai_tdm_chmap_ctl_tlv;
-
-			info = snd_kcontrol_chip(kctl);
-			prtd = info->private_data;
-			if (prtd == NULL) {
-				prtd = (struct aml_chmap*)kzalloc(sizeof(struct aml_chmap), GFP_KERNEL);
-				info->private_data = prtd;
-			}
-			mutex_init(&prtd->chmap_lock);
-		}
-	out:
-		return ret;
-
 	} else {
 		struct toddr *to = p_tdm->tddr;
 		enum toddr_src src = aml_tdm_id2src(p_tdm->id);
@@ -2327,11 +2156,6 @@ static int aml_soc_tdm_trigger(struct snd_soc_component *component,
 
 			aml_frddr_enable(p_tdm->fddr, false);
 			runtime->delay = 0;
-
-			for (i = 0; i < 2; i++) {
-				if (substream->pcm->card && substream->pcm->streams[i].chmap_kctl)
-					snd_ctl_remove(substream->pcm->card, substream->pcm->streams[i].chmap_kctl);
-			}
 		} else {
 			bool toddr_stopped = false;
 
