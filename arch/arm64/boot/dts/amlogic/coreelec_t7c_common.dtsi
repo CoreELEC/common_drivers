@@ -117,7 +117,7 @@
 				sound-dai = <&spdifb>;
 			};
 			codec {
-				sound-dai = <&spdifb>;
+				sound-dai = <&dummy_codec>;
 			};
 		};
 
@@ -146,7 +146,7 @@
 				sound-dai = <&spdifa>;
 			};
 			codec {
-				sound-dai = <&spdifa>;
+				sound-dai = <&dummy_codec>;
 			};
 		};
 
