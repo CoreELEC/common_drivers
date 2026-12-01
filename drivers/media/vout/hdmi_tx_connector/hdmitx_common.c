@@ -2108,6 +2108,23 @@ out:
 }
 EXPORT_SYMBOL(hdmitx_common_get_vic_list);
 
+int hdmitx_common_support_3dfp(enum hdmi_vic vic)
+{
+	switch (vic) {
+	case HDMI_19_1280x720p50_16x9:
+	case HDMI_4_1280x720p60_16x9:
+	case HDMI_32_1920x1080p24_16x9:
+	case HDMI_33_1920x1080p25_16x9:
+	case HDMI_34_1920x1080p30_16x9:
+	case HDMI_31_1920x1080p50_16x9:
+	case HDMI_16_1920x1080p60_16x9:
+		return 1;
+	default:
+		return 0;
+	}
+}
+EXPORT_SYMBOL(hdmitx_common_support_3dfp);
+
 enum hdmi_hdr_status hdmitx_common_get_hdr_status(struct hdmitx_common *tx_comm)
 {
 	enum hdmi_tf_type type = HDMI_NONE;
