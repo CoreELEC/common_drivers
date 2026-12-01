@@ -891,6 +891,8 @@ static void recaculate_base_pixel_clock(enum hdmi_vic vic, struct hdmi_format_pa
 
 	*base_pixel_clk = timing->pixel_freq;
 	*base_pixel_clk = *base_pixel_clk * 10; /* for tmds modes, here should multi 10 */
+	if (para->flag_3dfp)
+		*base_pixel_clk *= 2;
 	if (frac_rate)
 		*base_pixel_clk = DIV_ROUND_CLOSEST_ULL(mul_u32_u32(*base_pixel_clk, 1000), 1001);
 	HDMITX_INFO("new calculated pixel clock %d\n", *base_pixel_clk);
