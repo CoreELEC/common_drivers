@@ -42,6 +42,7 @@ struct hdmitx_common *hdmitx21_alloc_instance(struct device *device);
 
 /* common api */
 void hdmitx_ext_instance_init(struct hdmitx_common *tx_comm);
+bool hdmitx_common_send_3d_vsif(struct hdmitx_common *tx_comm);
 int hdmitx_common_setup_vsif_packet(struct hdmitx_common *tx_comm,
 	enum vsif_type type, int on, void *param);
 u32 reduce_0p1_percent(u32 value);

@@ -34,6 +34,7 @@
 #include <linux/amlogic/media/vout/hdmitx_common/hdmitx_common.h>
 
 #include "hdmitx_log.h"
+#include "hdmitx_module.h"
 #include "hdmitx_infoframe.h"
 
 /* AUX_PKT_CONF_AVI_Q01 */
@@ -761,7 +762,7 @@ void hdmitx_set_vsif_pkt(void *tx_instance, enum eotf_type type,
 				hdmitx_hw_cntl(tx_hw, AUX_PKT_SET_AVI_VIC, (void *)&arg, NULL);
 				HDMITX_DEBUG_PACKET("hdr: amdv exit, send H14b VSIF with vic: %d\n",
 						buffer1[8]);
-			} else {
+			} else if (!hdmitx_common_send_3d_vsif(tx_comm)) {
 				hdmitx_hw_cntl(tx_hw, AUX_PKT_SET_VSIF1, NULL, NULL);
 				HDMITX_INFO("hdr: amdv exit, disable H14b VSIF\n");
 			}
@@ -1052,7 +1053,7 @@ void hdmitx_set_cuva_hdr_vsif(void *tx_instance, struct cuva_hdr_vsif_para *data
 			arg = 0;
 			hdmitx_hw_cntl(tx_hw, AUX_PKT_SET_AVI_VIC, (void *)&arg, NULL);
 			HDMITX_INFO("hdr: [%s]: recover hdmi1.4b_vsif\n", __func__);
-		} else {
+		} else if (!hdmitx_common_send_3d_vsif(tx_comm)) {
 			hdmitx_hw_cntl(tx_hw, AUX_PKT_SET_VSIF1, NULL, NULL);
 			HDMITX_INFO("hdr: [%s]: clear vendor infoframe\n", __func__);
 		}

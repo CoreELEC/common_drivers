@@ -1034,6 +1034,25 @@ int hdmitx_common_setup_vsif_packet(struct hdmitx_common *tx_comm,
 			return -EINVAL;
 		}
 		break;
+	case VT_T3D_VIDEO:
+		if (on) {
+			ieeeoui = HDMI_IEEE_OUI;
+			buffer[2] = 6;
+			buffer[4] = GET_OUI_BYTE0(ieeeoui);
+			buffer[5] = GET_OUI_BYTE1(ieeeoui);
+			buffer[6] = GET_OUI_BYTE2(ieeeoui);
+			buffer[7] = 0x40;
+			buffer[8] = *(u32 *)param << 4;
+			/* reset vic which may be reset by VT_HDMI14_4K */
+			if (hdmitx_edid_get_hdmi14_4k_vic(tx_comm->fmt_para.vic) > 0) {
+				arg = tx_comm->fmt_para.vic;
+				hdmitx_hw_cntl(tx_hw, AUX_PKT_SET_AVI_VIC, (void *)&arg, NULL);
+			}
+			hdmitx_hw_cntl(tx_hw, AUX_PKT_SET_VSIF1, buffer, NULL);
+		} else {
+			hdmitx_hw_cntl(tx_hw, AUX_PKT_SET_VSIF1, NULL, NULL);
+		}
+		break;
 	case VT_ALLM:
 		ieeeoui = HDMI_FORUM_IEEE_OUI;
 		len = 5;
@@ -1079,6 +1098,21 @@ int hdmitx_common_setup_vsif_packet(struct hdmitx_common *tx_comm,
 	}
 
 	return 1;
+}
+
+/* sends the 3D vendor infoframe of a 3D mode, returns false for a 2D mode */
+bool hdmitx_common_send_3d_vsif(struct hdmitx_common *tx_comm)
+{
+	struct hdmi_format_para *para = &tx_comm->fmt_para;
+	u32 structure;
+
+	if (!para->flag_3dfp && !para->flag_3dtb && !para->flag_3dss)
+		return false;
+
+	structure = para->flag_3dfp ? T3D_FRAME_PACKING :
+		    para->flag_3dtb ? T3D_TAB : T3D_SBS_HALF;
+	hdmitx_common_setup_vsif_packet(tx_comm, VT_T3D_VIDEO, 1, &structure);
+	return true;
 }
 
 int hdmitx_common_set_allm_mode(struct hdmitx_common *tx_comm, int mode)
