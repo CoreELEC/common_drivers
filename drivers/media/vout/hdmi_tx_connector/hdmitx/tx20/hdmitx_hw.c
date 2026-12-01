@@ -5595,8 +5595,8 @@ static int hdmitx20_hw_cntl_pkt(struct hdmitx_hw_common *tx_hw, u32 cmd,
 		}
 		if (ieee_code == HDMI_IEEE_OUI && buffer[7] == 0x40) {
 			/* 3D VSI */
-			hdmitx_wr_reg(HDMITX_DWC_FC_VSDPAYLOAD1, buffer[7]);
-			hdmitx_wr_reg(HDMITX_DWC_FC_VSDPAYLOAD2, buffer[8]);
+			hdmitx_wr_reg(HDMITX_DWC_FC_VSDPAYLOAD1, buffer[8]);
+			hdmitx_wr_reg(HDMITX_DWC_FC_VSDPAYLOAD2, buffer[9]);
 			if ((buffer[8] >> 4) == T3D_FRAME_PACKING)
 				hdmitx_wr_reg(HDMITX_DWC_FC_VSDSIZE, 5);
 			else
