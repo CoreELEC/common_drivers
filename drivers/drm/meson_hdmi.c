@@ -375,7 +375,8 @@ static int meson_hdmitx_decide_color_attr
 						attr->bitdepth, vic);
 				}
 			}
-			if (common->fmt_para.flag_3dfp) {
+			if ((crtc_state->base.adjusted_mode.flags & DRM_MODE_FLAG_3D_MASK) ==
+			    DRM_MODE_FLAG_3D_FRAME_PACKING) {
 				attr->bitdepth = colordepth_to_bitdepth(COLORDEPTH_24B);
 				DRM_INFO("[%s]: display colourdepth is auto set to %d bits because of 3dfp mode\n", __func__,
 					attr->bitdepth);
@@ -2096,6 +2097,7 @@ int meson_encoder_vrr_change(struct drm_encoder *encoder,
 		new_mode->vdisplay != old_mode->vdisplay ||
 		meson_crtc_state->attr_changed ||
 		meson_crtc_state->brr_update ||
+		((old_mode->flags ^ new_mode->flags) & DRM_MODE_FLAG_3D_MASK) ||
 		(old_mode->flags & DRM_MODE_FLAG_INTERLACE) ||
 		(new_mode->flags & DRM_MODE_FLAG_INTERLACE)) {
 		DRM_DEBUG_KMS("%s non-seamless\n", __func__);
@@ -2351,15 +2353,28 @@ static bool meson_hdmitx_is_alter_mode(struct drm_display_mode *mode)
 {
 	u8 vic;
 	struct drm_display_mode vic_mode = {0};
+	struct drm_display_mode eye_mode = *mode;
 
 	mode->hskew = 0;
 	vic = drm_match_cea_mode(mode);
+	/* a frame packing mode may carry both eyes in one frame of doubled height */
+	if (!vic && (mode->flags & DRM_MODE_FLAG_3D_MASK) == DRM_MODE_FLAG_3D_FRAME_PACKING) {
+		eye_mode.hskew = 0;
+		eye_mode.clock /= 2;
+		eye_mode.vtotal /= 2;
+		eye_mode.vdisplay -= eye_mode.vtotal;
+		eye_mode.vsync_start -= eye_mode.vtotal;
+		eye_mode.vsync_end -= eye_mode.vtotal;
+		vic = drm_match_cea_mode(&eye_mode);
+	} else {
+		eye_mode = *mode;
+	}
 	if (vic) {
 		meson_hdmitx_convert_timing_para(vic, &vic_mode, false);
 		DRM_DEBUG_KMS("vic-%d, name-%s, %s\n", vic, mode->name, vic_mode.name);
 
-		if (drm_mode_vrefresh(mode) % 6 == 0 &&
-		    cea_mode_alternate_clock(&vic_mode) == mode->clock) {
+		if (drm_mode_vrefresh(&eye_mode) % 6 == 0 &&
+		    cea_mode_alternate_clock(&vic_mode) == eye_mode.clock) {
 			strncpy(mode->name, vic_mode.name, DRM_DISPLAY_MODE_LEN);
 
 			DRM_DEBUG_KMS("match ok, vic-%d, name-%s, %s\n",
@@ -2390,6 +2405,7 @@ static int meson_hdmitx_encoder_atomic_check(struct drm_encoder *encoder,
 	int ret = 0;
 	bool is_alter;
 	u32 brr = 0, qms_en = 0;
+	enum hdmi_color_depth cd;
 
 	/* do not atomic check if hpd is low*/
 	if (strstr(modename, "dummy") || !hdmitx_get_hpd_state(common))
@@ -2435,9 +2451,14 @@ static int meson_hdmitx_encoder_atomic_check(struct drm_encoder *encoder,
 		meson_hdmitx_decide_color_attr(am_hdmi, meson_crtc_state,
 						 attr, sequence_id);
 
+	/* the frame packing clock tables are 8 bit only */
+	if ((adj_mode->flags & DRM_MODE_FLAG_3D_MASK) == DRM_MODE_FLAG_3D_FRAME_PACKING)
+		cd = COLORDEPTH_24B;
+	else
+		cd = bitdepth_to_colordepth(attr->bitdepth);
+
 	ret = hdmitx_common_validate_mode_locked(common, &hdmitx_state->hcs,
-						 modename, attr->colorformat,
-						 bitdepth_to_colordepth(attr->bitdepth),
+						 modename, attr->colorformat, cd,
 						 meson_crtc_state->valid_brr);
 	/*
 	 * ret == 0
@@ -2450,10 +2471,16 @@ static int meson_hdmitx_encoder_atomic_check(struct drm_encoder *encoder,
 		ret = meson_hdmitx_encoder_autoselect_attr(encoder, crtc_state, conn_state);
 	}
 
-	if (!ret)
+	if (!ret) {
+		u32 s3d = adj_mode->flags & DRM_MODE_FLAG_3D_MASK;
+
+		hdmitx_state->hcs.para.flag_3dfp = s3d == DRM_MODE_FLAG_3D_FRAME_PACKING;
+		hdmitx_state->hcs.para.flag_3dtb = s3d == DRM_MODE_FLAG_3D_TOP_AND_BOTTOM;
+		hdmitx_state->hcs.para.flag_3dss = s3d == DRM_MODE_FLAG_3D_SIDE_BY_SIDE_HALF;
 		meson_crtc_state->preset_vmode = VMODE_HDMI;
-	else
+	} else {
 		DRM_ERROR("validate fail %d\n", ret);
+	}
 
 	DRM_DEBUG_KMS("vic:%d, cs:%d, cd:%d frac:%d ret:%d\n", hdmitx_state->hcs.para.vic,
 		 hdmitx_state->hcs.para.cs, hdmitx_state->hcs.para.cd,
