@@ -415,7 +415,8 @@ cea_mode_alternate_clock(const struct drm_display_mode *cea_mode)
 	return clock;
 }
 
-static void meson_hdmitx_add_alter_mode(struct drm_connector *connector,
+static struct drm_display_mode *
+meson_hdmitx_add_alter_mode(struct drm_connector *connector,
 			 struct drm_display_mode *mode, int vic)
 {
 	struct drm_display_mode *newmode;
@@ -427,17 +428,17 @@ static void meson_hdmitx_add_alter_mode(struct drm_connector *connector,
 	clock2 = cea_mode_alternate_clock(mode);
 
 	if (clock1 == clock2)
-		return;
+		return NULL;
 
 	newmode = drm_mode_duplicate(dev, mode);
 	if (!newmode)
-		return;
+		return NULL;
 
 	newmode->clock = clock2;
 	vrefresh = drm_mode_vrefresh(newmode);
 	if (vrefresh < 1) {
 		drm_mode_destroy(dev, newmode);
-		return;
+		return NULL;
 	}
 
 	if (mode->vdisplay == 2160 && mode->hdisplay == 4096) {
@@ -455,6 +456,7 @@ static void meson_hdmitx_add_alter_mode(struct drm_connector *connector,
 	}
 
 	drm_mode_probed_add(connector, newmode);
+	return newmode;
 }
 
 static void meson_hdmitx_convert_timing_para(int vic,
@@ -553,10 +555,40 @@ static void meson_hdmitx_convert_timing_para(int vic,
 		}
 }
 
+static void meson_hdmitx_add_3d_modes(struct drm_connector *connector,
+				      const struct drm_display_mode *mode, int vic)
+{
+	struct am_hdmi_tx *am_hdmitx = connector_to_am_hdmi(connector);
+	struct rx_cap *prxcap = &to_hdmitx_common(am_hdmitx->hdmitx_dev)->rxcap;
+	struct drm_display_mode *stereo;
+	u32 flags[3];
+	int i, count = 0;
+
+	if (vic <= HDMI_0_UNKNOWN || vic >= VIC_MAX_NUM)
+		return;
+
+	if (prxcap->support_3d_format[vic].frame_packing &&
+	    hdmitx_common_support_3dfp(vic))
+		flags[count++] = DRM_MODE_FLAG_3D_FRAME_PACKING;
+	if (prxcap->support_3d_format[vic].top_and_bottom)
+		flags[count++] = DRM_MODE_FLAG_3D_TOP_AND_BOTTOM;
+	if (prxcap->support_3d_format[vic].side_by_side)
+		flags[count++] = DRM_MODE_FLAG_3D_SIDE_BY_SIDE_HALF;
+
+	for (i = 0; i < count; i++) {
+		stereo = drm_mode_duplicate(connector->dev, mode);
+		if (!stereo)
+			continue;
+		stereo->flags |= flags[i];
+		drm_mode_probed_add(connector, stereo);
+	}
+}
+
 static int meson_hdmitx_mode_probed_add(int count, int *vics,
 	struct drm_connector *connector, bool edid_vic)
 {
 	struct drm_display_mode *mode, *pref_mode = NULL;
+	struct drm_display_mode *alter_mode;
 	struct am_hdmi_tx *am_hdmitx = connector_to_am_hdmi(connector);
 	bool pref_flag;
 	struct meson_drm *priv;
@@ -612,7 +644,12 @@ static int meson_hdmitx_mode_probed_add(int count, int *vics,
 		}
 
 		drm_mode_probed_add(connector, mode);
-		meson_hdmitx_add_alter_mode(connector, mode, vics[i]);
+		alter_mode = meson_hdmitx_add_alter_mode(connector, mode, vics[i]);
+		if (edid_vic) {
+			meson_hdmitx_add_3d_modes(connector, mode, vics[i]);
+			if (alter_mode)
+				meson_hdmitx_add_3d_modes(connector, alter_mode, vics[i]);
+		}
 
 		DRM_DEBUG("add mode [%s] [%d]\n", mode->name, mode->hskew);
 	}
@@ -2916,6 +2953,7 @@ int meson_hdmitx_dev_bind(struct drm_device *drm,
 		return ret;
 	}
 	connector->interlace_allowed = 1;
+	connector->stereo_allowed = 1;
 
 	/*update name to amlogic name*/
 	if (connector_name) {

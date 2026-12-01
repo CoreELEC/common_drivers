@@ -1189,23 +1189,6 @@ static ssize_t aud_cap_show(struct device *dev,
 
 static DEVICE_ATTR_RO(aud_cap);
 
-/**/
-static int local_support_3dfp(enum hdmi_vic vic)
-{
-	switch (vic) {
-	case HDMI_19_1280x720p50_16x9:
-	case HDMI_4_1280x720p60_16x9:
-	case HDMI_32_1920x1080p24_16x9:
-	case HDMI_33_1920x1080p25_16x9:
-	case HDMI_34_1920x1080p30_16x9:
-	case HDMI_31_1920x1080p50_16x9:
-	case HDMI_16_1920x1080p60_16x9:
-		return 1;
-	default:
-		return 0;
-	}
-}
-
 static ssize_t disp_cap_3d_show(struct device *dev,
 			     struct device_attribute *attr,
 			     char *buf)
@@ -1256,13 +1239,13 @@ static ssize_t disp_cap_3d_show(struct device *dev,
 			continue;
 		}
 
-		if ((local_support_3dfp(vic) &&
+		if ((hdmitx_common_support_3dfp(vic) &&
 		    (prxcap->support_3d_format[vic].frame_packing == 1)) ||
 		     prxcap->support_3d_format[vic].top_and_bottom == 1 ||
 		     prxcap->support_3d_format[vic].side_by_side == 1) {
 			pos += snprintf(buf+pos, PAGE_SIZE, "%s",
 				timing->sname ? timing->sname : timing->name);
-			if (local_support_3dfp(vic) &&
+			if (hdmitx_common_support_3dfp(vic) &&
 			    (prxcap->support_3d_format[vic].frame_packing == 1)) {
 				pos += snprintf(buf + pos, PAGE_SIZE, " FramePacking");
 			}
