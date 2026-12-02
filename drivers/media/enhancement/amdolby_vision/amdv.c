@@ -185,6 +185,8 @@ MODULE_PARM_DESC(dolby_vision_status, "\n dolby_vision_status\n");
 
 /* delay before first frame toggle when core off->on */
 static uint amdv_wait_delay = 2;
+module_param(amdv_wait_delay, uint, 0664);
+MODULE_PARM_DESC(amdv_wait_delay, "\n amdv_wait_delay\n");
 
 /* reset 1st fake frame (bit 0)*/
 /*   and other fake frames (bit 1)*/
