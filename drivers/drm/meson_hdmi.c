@@ -2483,10 +2483,8 @@ static int meson_hdmitx_encoder_atomic_check(struct drm_encoder *encoder,
 		hdmitx_state->hdr_priority = hdmitx_state->hcs.hdr_priority;
 	}
 
-	/*The recovery mode not have composer to set attr*/
-	if (!meson_crtc_state->uboot_mode_init && am_hdmi->recovery_mode)
-		meson_hdmitx_decide_color_attr(am_hdmi, meson_crtc_state,
-						 attr, sequence_id);
+	meson_hdmitx_decide_color_attr(am_hdmi, meson_crtc_state,
+				       attr, sequence_id);
 
 	/* the frame packing clock tables are 8 bit only */
 	if ((adj_mode->flags & DRM_MODE_FLAG_3D_MASK) == DRM_MODE_FLAG_3D_FRAME_PACKING)
