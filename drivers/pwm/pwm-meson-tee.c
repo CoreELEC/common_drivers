@@ -295,7 +295,7 @@ static int meson_pwm_tee_apply(struct pwm_chip *chip, struct pwm_device *pwm,
 			 * less than 100% of the period, but this is the best
 			 * we can achieve).
 			 */
-			channel->rate = ULONG_MAX;
+			channel->pre_div = 0;
 			channel->hi = ~0;
 			channel->lo = 0;
 
