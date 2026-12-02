@@ -1,0 +1,59 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+#include <dt-bindings/thermal/thermal.h>
+#include "s7d_s905x5m_4g_1gbit.dts"
+
+/ {
+	model = "HK1 RBOX X50";
+	coreelec-dt-id = "s7d_s905x5m_hk1_rbox_x50";
+
+	fan_supply: fan-supply {
+		compatible = "regulator-fixed";
+		regulator-name = "FAN";
+		gpio = <&gpio GPIODV_3 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+	};
+
+	pwmfan: pwm-fan {
+		compatible = "pwm-fan";
+		pwms = <&pwm_i 0 40000 1>;
+		fan-supply = <&fan_supply>;
+		cooling-min-state = <0>;
+		cooling-max-state = <2>;
+		#cooling-cells = <2>;
+		cooling-levels = <0 128 255>;
+	};
+
+	thermal-zones {
+		soc_thermal: soc_thermal {
+			trips {
+				fan_0: trip-point@3 {
+					temperature = <60000>;
+					hysteresis = <5000>;
+					type = "active";
+				};
+				fan_1: trip-point@4 {
+					temperature = <75000>;
+					hysteresis = <5000>;
+					type = "active";
+				};
+			};
+
+			cooling-maps {
+				fan_cooling_map0 {
+					trip = <&fan_0>;
+					cooling-device = <&pwmfan THERMAL_NO_LIMIT 1>;
+				};
+				fan_cooling_map1 {
+					trip = <&fan_1>;
+					cooling-device = <&pwmfan 1 THERMAL_NO_LIMIT>;
+				};
+			};
+		};
+	};
+};
+
+&pwm_i {
+	pinctrl-names = "default";
+	pinctrl-0 = <&pwm_i_pins1>;
+	status = "okay";
+};
