@@ -1300,7 +1300,8 @@ int hdmitx_set_vrr_rate(struct hdmitx_hw_common *tx_hw, int _rate, void *data)
 		memset(&vrr_para.vrr_para_tmp, 0, sizeof(vrr_para.vrr_para_tmp));
 		hdmi_vrr_disable_emp_packet(&vrr_para, tx_comm);
 		tx_comm->vrr_mode = T_VRR_NONE;
-		hdmitx_vrr_set_maxlncnt(fmt_para->timing.v_total);
+		hdmitx_vrr_set_maxlncnt(fmt_para->flag_3dfp ?
+			fmt_para->timing.v_total * 2 : fmt_para->timing.v_total);
 		HDMITX_INFO("qms: disable EMP packet\n");
 		return 0;
 	}
