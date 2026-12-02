@@ -787,6 +787,7 @@ int oo_y_lut_hlg_hdr[HDR2_OOTF_LUT_SIZE] = {
 };
 
 /* SDR convert to 310 gain=512*310/10000 lumin HDR, 512 as 1.0 */
+static int num_sdr_hdr_lut = HDR2_OOTF_LUT_SIZE;
 int oo_y_lut_sdr_hdr[HDR2_OOTF_LUT_SIZE] = {
 	16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16,
 	16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16,
@@ -799,6 +800,8 @@ int oo_y_lut_sdr_hdr[HDR2_OOTF_LUT_SIZE] = {
 	16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16,
 	16, 16, 16, 16, 16
 };
+module_param_array(oo_y_lut_sdr_hdr, int, &num_sdr_hdr_lut, 0664);
+MODULE_PARM_DESC(oo_y_lut_sdr_hdr, "\n num_sdr_hdr_lut\n");
 
 int oo_y_lut_sdr2hdr_tv[149] = {
 	203, 203, 203, 203, 203, 203, 203, 203, 203, 203, 203, 203, 203,
