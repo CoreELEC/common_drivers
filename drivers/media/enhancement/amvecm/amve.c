@@ -3802,6 +3802,18 @@ int get_ep_ipt_flag(void)
 	return ep_ipt_flag;
 }
 
+void ve_vadj1_user_enable(void)
+{
+	pq_cfg.vadj1_en = 1;
+	if (dv_pq_bypass != 1 && dv_pq_bypass != 2) {
+		if (get_cpu_type() >= MESON_CPU_MAJOR_ID_G12A)
+			WRITE_VPP_REG_BITS(VPP_VADJ1_MISC, 1, 0, 1);
+		else
+			WRITE_VPP_REG_BITS(VPP_VADJ_CTRL, 1, 0, 1);
+		pq_cfg_cur.vadj1_en = 1;
+	}
+}
+
 int mtx_mul_mtx(int (*mtx_a)[3], int (*mtx_b)[3], int (*mtx_out)[3])
 {
 	int i, j, k;

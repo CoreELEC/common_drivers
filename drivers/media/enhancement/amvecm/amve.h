@@ -227,6 +227,7 @@ void set_viu2_gamma_regs(int en, int sel);
 void amvecm_wb_enable(int enable);
 void amvecm_wb_enable_sub(int enable);
 int vpp_pq_ctrl_config(struct pq_ctrl_s pq_cfg, enum wr_md_e md, int vpp_index);
+void ve_vadj1_user_enable(void);
 unsigned int skip_pq_ctrl_load(struct am_reg_s *p);
 void set_pre_gamma_reg(struct pre_gamma_table_s *pre_gma_tb, int vpp_index);
 void lcd_gamma_api(unsigned int index,
