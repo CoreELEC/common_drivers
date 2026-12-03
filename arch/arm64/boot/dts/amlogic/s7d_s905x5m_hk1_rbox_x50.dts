@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: (GPL-2.0+ OR MIT)
-#include <linux/const.h>
-#include <dt-bindings/pwm/pwm.h>
 #include <dt-bindings/thermal/thermal.h>
 #include "s7d_s905x5m_4g_1gbit.dts"
 
@@ -17,7 +15,7 @@
 
 	pwmfan: pwm-fan {
 		compatible = "pwm-fan";
-		pwms = <&pwm_i 0 40000 PWM_POLARITY_INVERTED>;
+		pwms = <&pwm_i 0 40000 1>;
 		fan-supply = <&fan_supply>;
 		cooling-min-state = <0>;
 		cooling-max-state = <2>;
