@@ -870,10 +870,7 @@ static ssize_t video_adj1_brightness_store(struct class *cla,
 		chip_type_id == chip_t3x)
 		return count;
 
-	if (get_cpu_type() >= MESON_CPU_MAJOR_ID_G12A)
-		WRITE_VPP_REG_BITS(VPP_VADJ1_MISC, 1, 0, 1);
-	else
-		WRITE_VPP_REG_BITS(VPP_VADJ_CTRL, 1, 0, 1);
+	ve_vadj1_user_enable();
 
 	return count;
 }
@@ -918,10 +915,10 @@ static ssize_t video_adj1_contrast_store(struct class *cla,
 #endif
 	if (get_cpu_type() >= MESON_CPU_MAJOR_ID_G12A) {
 		WRITE_VPP_REG_BITS(VPP_VADJ1_Y_2, val, 0, 8);
-		WRITE_VPP_REG_BITS(VPP_VADJ1_MISC, 1, 0, 1);
+		ve_vadj1_user_enable();
 	} else {
 		WRITE_VPP_REG_BITS(VPP_VADJ1_Y, val, 0, 8);
-		WRITE_VPP_REG_BITS(VPP_VADJ_CTRL, 1, 0, 1);
+		ve_vadj1_user_enable();
 	}
 
 	return count;
