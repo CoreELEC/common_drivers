@@ -97,7 +97,7 @@
 				sound-dai = <&spdifa>;
 			};
 			codec {
-				sound-dai = <&spdifa>;
+				sound-dai = <&dummy_codec>;
 			};
 		};
 
