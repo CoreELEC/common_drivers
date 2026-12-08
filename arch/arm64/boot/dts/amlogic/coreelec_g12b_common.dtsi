@@ -11,6 +11,10 @@
 		galcore_reserved:linux,galcore {
 			size = <0x0 0x1000000>;
 		};
+
+		isp_cma_reserved:linux,isp_cma {
+			status = "disabled";
+		};
 	};
 
 	cpu_opp_table0: cpu_opp_table0 {
