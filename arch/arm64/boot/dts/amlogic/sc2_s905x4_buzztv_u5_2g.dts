@@ -2,7 +2,6 @@
 
 / {
 	model = "BuzzTV U5";
-	amlogic-dt-id = "sc2_s905x4_ah212-Eth-2g";
 	coreelec-dt-id = "sc2_s905x4_buzztv_u5_2g";
 };
 
