@@ -1,0 +1,12 @@
+#include "sc2_s905x4_buzztv_x5_4g.dts"
+
+/ {
+	model = "BuzzTV U5";
+	coreelec-dt-id = "sc2_s905x4_buzztv_u5_4g";
+};
+
+&amhdmitx {
+	vend_data {
+		product_desc = "U5";
+	};
+};
