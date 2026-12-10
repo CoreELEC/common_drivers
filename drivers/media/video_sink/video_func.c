@@ -1758,7 +1758,8 @@ s32 primary_render_frame(struct video_layer_s *layer,
 #endif
 
 #ifdef TV_3D_FUNCTION_OPEN
-		if ((last_mode_3d || is_3d_fp_output(process_3d_type)) &&
+		if (((dispbuf->type & VIDTYPE_MVC) ||
+		     last_mode_3d || is_3d_fp_output(process_3d_type)) &&
 		    (layer->new_vpp_setting ||
 		     afbc_need_reset))
 			vd_set_dcu
