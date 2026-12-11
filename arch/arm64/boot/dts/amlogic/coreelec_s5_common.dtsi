@@ -42,15 +42,6 @@
 			size = <0x0 0x70000000>;
 		};
 
-		secmon_reserved:linux,secmon {
-			compatible = "shared-dma-pool";
-			reusable;
-			size = <0x0 0x400000>;
-			alloc-ranges = <0x0 0x05000000 0x0 0x00400000>;
-			/delete-property/ no-map;
-			/delete-property/ reg;
-		};
-
 		camera_cma_reserved:linux,camera_cma {
 			status = "disable";
 		};

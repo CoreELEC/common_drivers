@@ -78,6 +78,12 @@
 			size = <0x0 0x11000000>;
 			alignment = <0x0 0x400000>;
 		};
+
+		secmon_reserved:linux,secmon {
+			/delete-property/ reusable;
+			/delete-property/ clear-map;
+			no-map;
+		};
 	};
 
 	secmon {
