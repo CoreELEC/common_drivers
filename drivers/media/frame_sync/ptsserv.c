@@ -1299,6 +1299,52 @@ int pts_lookup_offset_us64(u8 type, u32 offset, u32 *val,
 }
 EXPORT_SYMBOL(pts_lookup_offset_us64);
 
+int pts_pop_offset_us64(u8 type, u32 offset, u32 *val, u64 *us64)
+{
+	struct pts_table_s *ptable;
+	struct pts_rec_s *p = NULL;
+	struct pts_rec_s *next = NULL;
+	unsigned long flags;
+	int res = -1;
+
+	if (type >= PTS_TYPE_MAX)
+		return -EINVAL;
+
+	ptable = &pts_table[type];
+
+	spin_lock_irqsave(&lock, flags);
+	if (likely(ptable->status == PTS_RUNNING)) {
+		list_for_each_entry_safe(p, next, &ptable->valid_list, list) {
+			if (ptable->pts_search == &p->list)
+				ptable->pts_search = p->list.next;
+
+			/* a packet that ends at or before the offset had no event */
+			if (!list_is_last(&p->list, &ptable->valid_list) &&
+			    OFFSET_EQLATER(offset, next->offset)) {
+				list_move_tail(&p->list, &ptable->free_list);
+				continue;
+			}
+
+			if (p->val == 0)	/* 0 reads as no pts downstream */
+				p->val = 1;
+			*val = p->val;
+			*us64 = p->pts_us64;
+#ifdef CALC_CACHED_TIME
+			ptable->last_checkout_pts = p->val;
+			ptable->last_checkout_offset = offset;
+#endif
+			list_move_tail(&p->list, &ptable->free_list);
+			ptable->first_lookup_ok = 1;
+			res = 0;
+			break;
+		}
+	}
+	spin_unlock_irqrestore(&lock, flags);
+
+	return res;
+}
+EXPORT_SYMBOL(pts_pop_offset_us64);
+
 int pts_pickout_offset_us64(u8 type, u32 offset, u32 *val, u32 pts_margin,
 			    u64 *us64)
 {
