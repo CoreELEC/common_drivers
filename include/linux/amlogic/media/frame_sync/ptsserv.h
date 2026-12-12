@@ -43,6 +43,8 @@ int pts_lookup_offset(u8 type, u32 offset, u32 *val,
 int pts_lookup_offset_us64(u8 type, u32 offset, u32 *val,
 			   u32 *frame_size, u32 pts_margin, u64 *us64);
 
+int pts_pop_offset_us64(u8 type, u32 offset, u32 *val, u64 *us64);
+
 int pts_pickout_offset_us64(u8 type, u32 offset,
 			    u32 *val, u32 pts_margin,
 			    u64 *us64);
@@ -117,6 +119,11 @@ int __weak pts_lookup_offset(u8 type, u32 offset, u32 *val,
 
 int __weak pts_lookup_offset_us64(u8 type, u32 offset, u32 *val,
 			   u32 *frame_size, u32 pts_margin, u64 *us64)
+{
+	return -1;
+}
+
+int __weak pts_pop_offset_us64(u8 type, u32 offset, u32 *val, u64 *us64)
 {
 	return -1;
 }
