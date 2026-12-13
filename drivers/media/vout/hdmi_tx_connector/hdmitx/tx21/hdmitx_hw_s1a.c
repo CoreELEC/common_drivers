@@ -99,6 +99,21 @@ void hdmitx_set_s1a_hpll_clk_out(u32 frac_rate, u32 clk)
 		hd21_write_reg(ANACTRL_HDMIPLL_CTRL6, 0x50440000);
 		HDMITX_INFO("HPLL: 0x%x\n", hd21_read_reg(ANACTRL_HDMIPLL_CTRL0));
 		break;
+	case 5400000:
+		hd21_write_reg(ANACTRL_HDMIPLL_CTRL0, 0x030004e1);
+		hd21_write_reg(ANACTRL_HDMIPLL_CTRL1, 0x00000000);
+		hd21_write_reg(ANACTRL_HDMIPLL_CTRL2, 0x01000000);
+		hd21_write_reg(ANACTRL_HDMIPLL_CTRL3, 0x40218000);
+		hd21_write_reg(ANACTRL_HDMIPLL_CTRL4, 0x05501000);
+		hd21_write_reg(ANACTRL_HDMIPLL_CTRL5, 0x00150500);
+		hd21_write_reg(ANACTRL_HDMIPLL_CTRL6, 0x50450000);
+		usleep_range(10, 20);
+		hd21_set_reg_bits(ANACTRL_HDMIPLL_CTRL0, 0x1, 28, 1);
+		usleep_range(10, 20);
+		hd21_write_reg(ANACTRL_HDMIPLL_CTRL0, 0x330004e1);
+		hd21_write_reg(ANACTRL_HDMIPLL_CTRL6, 0x50440000);
+		HDMITX_INFO("HPLL: 0x%x\n", hd21_read_reg(ANACTRL_HDMIPLL_CTRL0));
+		break;
 	case 5371100:
 		hd21_write_reg(ANACTRL_HDMIPLL_CTRL0, 0x030004df);
 		hd21_write_reg(ANACTRL_HDMIPLL_CTRL1, 0x19780);
