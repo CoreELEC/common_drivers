@@ -2147,8 +2147,37 @@ static int tdm_copy_user(struct snd_soc_component *component,
 static int aml_soc_tdm_trigger(struct snd_soc_component *component,
 		struct snd_pcm_substream *substream, int cmd);
 
+static const struct snd_pcm_chmap_elem tdm_playback_chmaps[] = {
+	{ .channels = 2,
+	  .map = { SNDRV_CHMAP_FL, SNDRV_CHMAP_FR } },
+	{ .channels = 4,
+	  .map = { SNDRV_CHMAP_FL, SNDRV_CHMAP_FR, SNDRV_CHMAP_LFE, SNDRV_CHMAP_FC } },
+	{ .channels = 6,
+	  .map = { SNDRV_CHMAP_FL, SNDRV_CHMAP_FR, SNDRV_CHMAP_LFE, SNDRV_CHMAP_FC,
+		   SNDRV_CHMAP_RL, SNDRV_CHMAP_RR } },
+	{ .channels = 8,
+	  .map = { SNDRV_CHMAP_FL, SNDRV_CHMAP_FR, SNDRV_CHMAP_LFE, SNDRV_CHMAP_FC,
+		   SNDRV_CHMAP_RL, SNDRV_CHMAP_RR, SNDRV_CHMAP_RLC, SNDRV_CHMAP_RRC } },
+	{ }
+};
+
+static int aml_tdm_new(struct snd_soc_component *component,
+		       struct snd_soc_pcm_runtime *rtd)
+{
+	struct snd_soc_dai *cpu_dai = snd_soc_rtd_to_cpu(rtd, 0);
+
+	if (!rtd->pcm->streams[SNDRV_PCM_STREAM_PLAYBACK].substream)
+		return 0;
+
+	return snd_pcm_add_chmap_ctls(rtd->pcm, SNDRV_PCM_STREAM_PLAYBACK,
+				      tdm_playback_chmaps,
+				      min(8U, cpu_dai->driver->playback.channels_max),
+				      0, NULL);
+}
+
 static const struct snd_soc_component_driver aml_tdm_component = {
 	.name = DRV_NAME,
+	.pcm_construct = aml_tdm_new,
 
 	.open = aml_tdm_open,
 	.close = aml_tdm_close,
