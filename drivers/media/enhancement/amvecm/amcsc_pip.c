@@ -3905,9 +3905,9 @@ void video_post_process(struct vframe_s *vf,
 					} else {
 						mtx = NULL;
 					}
-					hdr_proc(vf, OSD1_HDR, SDR_HDR, vinfo, mtx, vpp_index);
-					hdr_proc(vf, OSD2_HDR, SDR_HDR, vinfo, mtx, vpp_index);
-					hdr_proc(vf, OSD3_HDR, SDR_HDR, vinfo, mtx, vpp_index);
+					hdr_proc(vf, OSD1_HDR, HDR_BYPASS, vinfo, NULL, vpp_index);
+					hdr_proc(vf, OSD2_HDR, HDR_BYPASS, vinfo, NULL, vpp_index);
+					hdr_proc(vf, OSD3_HDR, HDR_BYPASS, vinfo, NULL, vpp_index);
 				}
 			}
 		} else if (sdr_process_mode[vd_path] == PROC_SDR_TO_HLG) {
