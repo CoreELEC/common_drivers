@@ -2590,6 +2590,8 @@ static int aml_cec_probe(struct platform_device *pdev)
 	const char *irq_name_b = NULL;
 	struct pinctrl *pin;
 	struct vendor_info *vend;
+	struct device_node *vend_node;
+	const char *product_desc;
 	struct resource *res;
 	resource_size_t *base;
 #endif
@@ -2884,6 +2886,10 @@ static int aml_cec_probe(struct platform_device *pdev)
 	}
 	strncpy(cec_dev->cec_info.osd_name,
 		cec_dev->v_data.cec_osd_string, 14);
+	vend_node = of_find_node_by_path("/amhdmitx/vend_data");
+	if (!of_property_read_string(vend_node, "product_desc", &product_desc))
+		strncpy(cec_dev->cec_info.osd_name, product_desc, 14);
+	of_node_put(vend_node);
 	r = of_property_read_u32(node, "cec_version",
 				 &cec_dev->cec_info.cec_version);
 	if (r) {
