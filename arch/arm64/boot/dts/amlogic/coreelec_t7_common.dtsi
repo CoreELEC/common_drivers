@@ -37,12 +37,6 @@
 		};
 	};
 
-	amhdmitx: amhdmitx{
-		vend_data: vend_data{ /* Should modified by Customer */
-			product_desc = "T7"; /* Max Chars: 16 */
-		};
-	};
-
 	gpu:bifrost {
 		compatible = "arm,mali-bifrost";
 	};

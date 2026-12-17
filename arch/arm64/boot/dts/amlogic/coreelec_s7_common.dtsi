@@ -3,12 +3,6 @@
 / {
 	compatible = "amlogic, s7";
 
-	amhdmitx: amhdmitx{
-		vend_data: vend_data { /* Should modified by Customer */
-			product_desc = "S7"; /* Max Chars: 16 */
-		};
-	};
-
 	bl30_manager {
 		mboxes = <&mbox_fifo S7_REE2AO_DEV>;
 	};

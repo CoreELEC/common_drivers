@@ -140,6 +140,10 @@
 	/delete-node/ effect;
 };
 
+&vend_data {
+	product_desc = "CoreELEC";
+};
+
 &amhdmitx {
 	custom_edid = "";
 	max_refreshrate = <120>;
