@@ -702,7 +702,7 @@ static void ge2d_process_cmd(struct ge2d_queue_item_s *pitem,
 		mask = mask << 1;
 	}
 
-	pitem->cmd.hang_flag = 1;
+	pitem->cmd.hang_flag = 0;
 	ge2d_set_cmd(&pitem->cmd, reg_mask);/* set START_FLAG in this func. */
 
 	if (is_queue_item) {
