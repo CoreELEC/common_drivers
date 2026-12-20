@@ -2782,6 +2782,7 @@ void clear_dolby_vision_wait(void)
 	if (debug_dolby & 2)
 		pr_info("clear amdv_wait_on\n");
 	amdv_wait_on = false;
+	clear_amdv_ahead_pkt = false;
 	if (is_aml_hw5()) {
 		top1_v_info.amdv_wait_init = false;
 		top1_v_info.amdv_wait_count = false;
@@ -2798,7 +2799,6 @@ void clear_dolby_vision_wait(void)
 			dv_inst[vd2_dv_id].amdv_wait_init = false;
 			dv_inst[vd2_dv_id].amdv_wait_count = 0;
 		}
-		clear_amdv_ahead_pkt = false;
 	} else {
 		amdv_wait_init = false;
 		amdv_wait_count = 0;
@@ -3845,6 +3845,15 @@ EXPORT_SYMBOL(dv_inst_map);
 
 void dv_inst_unmap(int inst)
 {
+	/* a start still waiting on its first frame ends with its decoder */
+	if (amdv_target_mode != dolby_vision_mode &&
+	    amdv_target_mode != AMDV_OUTPUT_MODE_BYPASS) {
+		amdv_target_mode = dolby_vision_mode;
+		if (clear_amdv_ahead_pkt)
+			clear_ahead_dv_pkt();
+		clear_dolby_vision_wait();
+	}
+
 	if (!multi_dv_mode)
 		return;
 
@@ -3855,6 +3864,8 @@ void dv_inst_unmap(int inst)
 	if (dv_inst_valid(inst) && dv_inst[inst].mapped) {
 		dv_inst[inst].mapped = false;
 		last_unmap_id = inst;
+		dv_inst[inst].amdv_wait_init = false;
+		dv_inst[inst].amdv_wait_count = 0;
 		{
 			void *parser = rcu_dereference_protected
 				(dv_inst[inst].metadata_parser,
@@ -9864,8 +9875,9 @@ int amdv_parse_metadata_v1(struct vframe_s *vf,
 			new_dovi_setting.mode_changed = 1;
 	} else {
 		/*not clear target mode when:*/
-		/*no mode change && no vf && target is not bypass */
-		if ((!vf && amdv_target_mode != dolby_vision_mode &&
+		/*no mode change && no new vf && target is not bypass */
+		if (((!vf || toggle_mode != 1) &&
+		    amdv_target_mode != dolby_vision_mode &&
 		    amdv_target_mode !=
 		    AMDV_OUTPUT_MODE_BYPASS)) {
 			if (debug_dolby & 8)
@@ -11711,8 +11723,9 @@ int amdv_parse_metadata_v2_stb(struct vframe_s *vf,
 				new_m_dovi_setting.mode_changed = 1;
 		} else {
 			/*not clear target mode when:*/
-			/*no mode change && no vf && target is not bypass */
-			if ((!vf && amdv_target_mode != dolby_vision_mode &&
+			/*no mode change && no new vf && target is not bypass */
+			if (((!vf || toggle_mode != 1) &&
+			    amdv_target_mode != dolby_vision_mode &&
 			    amdv_target_mode !=
 			    AMDV_OUTPUT_MODE_BYPASS)) {
 				if (debug_dolby & 8)
@@ -11757,8 +11770,9 @@ int amdv_parse_metadata_v2_stb(struct vframe_s *vf,
 			}
 		} else {
 			/*not clear target mode when:*/
-			/*no mode change && no vf && target is not bypass */
-			if ((!vf && amdv_target_mode != dolby_vision_mode &&
+			/*no mode change && no new vf && target is not bypass */
+			if (((!vf || toggle_mode != 1) &&
+			    amdv_target_mode != dolby_vision_mode &&
 			    amdv_target_mode !=
 			    AMDV_OUTPUT_MODE_BYPASS)) {
 				if (debug_dolby & 8)
@@ -13013,6 +13027,7 @@ int amdv_wait_metadata_v1(struct vframe_s *vf)
 				(vinfo->vout_device->tx_instance, 0, NULL);
 			send_hdmi_pkt_ahead(FORMAT_DOVI, vinfo);
 			amdv_wait_count--;
+			clear_amdv_ahead_pkt = true;
 		} else {
 			/*exit netflix, still process vf after video disable,*/
 			/*wait init will be on, need reset wait init */
