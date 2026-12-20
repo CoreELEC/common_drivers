@@ -367,7 +367,10 @@ bool can_use_cma(gfp_t gfp_flags)
 	if (cma_alloc_ref())
 		return false;
 
-	if (task_nice(current) > 0)
+	/* mainline threshold: allow cma once it holds most free memory */
+	if (task_nice(current) > 0 &&
+	    global_zone_page_state(NR_FREE_CMA_PAGES) <=
+	    global_zone_page_state(NR_FREE_PAGES) / 2)
 		return false;
 
 	return true;
