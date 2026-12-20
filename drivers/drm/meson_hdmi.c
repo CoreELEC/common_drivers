@@ -408,6 +408,31 @@ static int meson_hdmitx_decide_color_attr
 	return 0;
 }
 
+/* the attrs a modeset of @crtc_state sends, 0 if @hcs validates them for its mode */
+static int meson_hdmitx_modeset_color_attr(struct am_hdmi_tx *am_hdmi,
+					   struct am_meson_crtc_state *crtc_state,
+					   struct hdmitx_common_state *hcs,
+					   struct hdmitx_color_attr *attr, bool brr_valid)
+{
+	struct drm_display_mode *adj_mode = &crtc_state->base.adjusted_mode;
+	char *modename = adj_mode->name;
+	enum hdmi_color_depth cd;
+
+	if (crtc_state->base.vrr_enabled && !(adj_mode->flags & DRM_MODE_FLAG_INTERLACE))
+		modename = crtc_state->brr_mode;
+
+	meson_hdmitx_decide_color_attr(am_hdmi, crtc_state, attr, hcs->state_sequence_id);
+
+	/* the frame packing clock tables are 8 bit only */
+	if ((adj_mode->flags & DRM_MODE_FLAG_3D_MASK) == DRM_MODE_FLAG_3D_FRAME_PACKING)
+		cd = COLORDEPTH_24B;
+	else
+		cd = bitdepth_to_colordepth(attr->bitdepth);
+
+	return hdmitx_common_validate_mode_locked(to_hdmitx_common(am_hdmi->hdmitx_dev), hcs,
+						  modename, attr->colorformat, cd, brr_valid);
+}
+
 /*
  * Calculate the alternate clock for the CEA mode
  * (60Hz vs. 59.94Hz etc.)
@@ -1363,6 +1388,31 @@ int meson_hdmitx_atomic_check(struct drm_connector *connector,
 		if (new_hdmitx_state->hcs.para.frac_mode !=
 				old_hdmitx_state->hcs.para.frac_mode) {
 			new_crtc_state->mode_changed = true;
+		}
+	}
+
+	/*
+	 * Only a modeset sends other attrs. Flag it without allow_modeset too,
+	 * so that a test commit gets the answer.
+	 */
+	if (new_crtc_state->active &&
+	    !drm_atomic_crtc_needs_modeset(new_crtc_state) &&
+	    !new_hdmitx_state->color_force &&
+	    !strstr(new_crtc_state->adjusted_mode.name, "dummy") &&
+	    hdmitx_get_hpd_state(tx_comm)) {
+		struct hdmitx_color_attr *old_attr = &old_hdmitx_state->color_attr_para;
+		struct hdmitx_color_attr attr = *old_attr;
+		struct hdmitx_common_state comm_state = new_hdmitx_state->hcs;
+		/* the encoder check sets valid_brr, so take this mode's from the last commit */
+		struct am_meson_crtc_state *old_crtc_state = to_am_meson_crtc_state
+			(drm_atomic_get_old_crtc_state(state, new_crtc_state->crtc));
+
+		if (!meson_hdmitx_modeset_color_attr(am_hdmi, meson_crtc_state, &comm_state, &attr,
+						     old_crtc_state->valid_brr) &&
+		    (attr.colorformat != old_attr->colorformat ||
+		     attr.bitdepth != old_attr->bitdepth)) {
+			new_crtc_state->mode_changed = true;
+			meson_crtc_state->attr_changed = true;
 		}
 	}
 
@@ -2453,11 +2503,9 @@ static int meson_hdmitx_encoder_atomic_check(struct drm_encoder *encoder,
 	struct drm_display_mode *adj_mode = &crtc_state->adjusted_mode;
 	char *modename = adj_mode->name;
 	struct hdmitx_common *common = to_hdmitx_common(am_hdmi->hdmitx_dev);
-	u64 sequence_id = hdmitx_state->hcs.state_sequence_id;
 	int ret = 0;
 	bool is_alter;
 	u32 brr = 0, qms_en = 0;
-	enum hdmi_color_depth cd;
 
 	/* do not atomic check if hpd is low*/
 	if (strstr(modename, "dummy") || !hdmitx_get_hpd_state(common))
@@ -2480,10 +2528,8 @@ static int meson_hdmitx_encoder_atomic_check(struct drm_encoder *encoder,
 	}
 
 	if (crtc_state->vrr_enabled &&
-		!(adj_mode->flags & DRM_MODE_FLAG_INTERLACE)) {
+		!(adj_mode->flags & DRM_MODE_FLAG_INTERLACE))
 		meson_hdmitx_cal_brr(am_hdmi, meson_crtc_state, adj_mode);
-		modename = meson_crtc_state->brr_mode;
-	}
 
 	meson_encoder_vrr_change(encoder, conn_state->state);
 
@@ -2498,18 +2544,15 @@ static int meson_hdmitx_encoder_atomic_check(struct drm_encoder *encoder,
 		hdmitx_state->hdr_priority = hdmitx_state->hcs.hdr_priority;
 	}
 
-	meson_hdmitx_decide_color_attr(am_hdmi, meson_crtc_state,
-				       attr, sequence_id);
-
-	/* the frame packing clock tables are 8 bit only */
-	if ((adj_mode->flags & DRM_MODE_FLAG_3D_MASK) == DRM_MODE_FLAG_3D_FRAME_PACKING)
-		cd = COLORDEPTH_24B;
+	/* without a modeset the state keeps the attrs of the link */
+	if (drm_atomic_crtc_needs_modeset(crtc_state) ||
+	    (meson_crtc_state->brr_update && conn_state->state->allow_modeset))
+		ret = meson_hdmitx_modeset_color_attr(am_hdmi, meson_crtc_state,
+						      &hdmitx_state->hcs, attr,
+						      meson_crtc_state->valid_brr);
 	else
-		cd = bitdepth_to_colordepth(attr->bitdepth);
-
-	ret = hdmitx_common_validate_mode_locked(common, &hdmitx_state->hcs,
-						 modename, attr->colorformat, cd,
-						 meson_crtc_state->valid_brr);
+		*attr = to_am_hdmitx_connector_state(drm_atomic_get_old_connector_state
+			(conn_state->state, conn_state->connector))->color_attr_para;
 	/*
 	 * ret == 0
 	 * mode and attr are supported, don't need to match mode and attr
