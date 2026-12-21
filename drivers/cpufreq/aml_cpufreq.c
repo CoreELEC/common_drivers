@@ -578,16 +578,28 @@ static bool aml_setup_opptable(struct cluster_data *data)
 	struct opp_table *opptable;
 	struct dev_pm_opp *opp;
 	bool ret = false;
-	int table_index = 0, i = 0, j, cpu;
+	int table_index = 0, tables = 0, i = 0, j, cpu;
 	u32 rate, rate1, volt, nums;
 	char dsutable_name[20] = {0};
 	int dsuopp_len;
 
 	np = data->np;
 	data->pdvfs_enabled = of_property_read_bool(np, "pdvfs_enabled");
-	if (data->pdvfs_enabled)
+	if (data->pdvfs_enabled) {
 		table_index = get_cpufreq_table_index(GET_DVFS_TABLE_INDEX,
 					      data->clusterid, 0, 0);
+		for_each_cpu(cpu, data->cpus) {
+			tables = of_count_phandle_with_args(get_cpu_device(cpu)->of_node,
+							    "operating-points-v2", NULL);
+			if (tables > 0)
+				break;
+		}
+		if (tables > 1 && (table_index < 0 || table_index >= tables)) {
+			pr_warn("%s: cluster %d: invalid table_index %d, using 0\n",
+				__func__, data->clusterid, table_index);
+			table_index = 0;
+		}
+	}
 	data->table_index = table_index;
 
 	/*one of the cluster cpus may be removed from device tree for isolation,
