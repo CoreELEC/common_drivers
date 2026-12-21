@@ -582,7 +582,7 @@ static inline u32 get_table_one_below(struct cpufreq_frequency_table *table, u32
 
 int choose_cpufreq_tables_index(const struct device_node *np, u32 cur_cluster)
 {
-	int ret = 0;
+	int ret = 0, tables;
 
 	cpufreq_tables_supply[cur_cluster] = of_property_read_bool(np,
 						      "multi_tables_available");
@@ -591,6 +591,12 @@ int choose_cpufreq_tables_index(const struct device_node *np, u32 cur_cluster)
 		ret = get_cpufreq_table_index(GET_DVFS_TABLE_INDEX,
 					      cur_cluster, 0, 0);
 		pr_debug("%s:clusterid: %u tables_index %u\n", __func__, cur_cluster, ret);
+		tables = of_count_phandle_with_args(np, "operating-points-v2", NULL);
+		if (tables > 1 && (ret < 0 || ret >= tables)) {
+			pr_warn("%s: cluster %u: invalid tables_index %d, using 0\n",
+				__func__, cur_cluster, ret);
+			ret = 0;
+		}
 	}
 	opp_table_index[cur_cluster] = ret;
 	return ret;
