@@ -2596,8 +2596,14 @@ static void meson_hdmitx_hpd_cb(void *data)
 						     pedid);
 		mutex_lock(&priv->hpd_pm_lock);
 		priv->hpd_connected = true;
-		if (!priv->pm_suspended && drm->mode_config.suspend_state)
-			drm_mode_config_helper_resume(drm);
+		if (!priv->pm_suspended && drm->mode_config.suspend_state) {
+			/* drm_mode_config_helper_resume() resets the states unlocked */
+			am_meson_drm_resume_locked(drm, drm->mode_config.suspend_state);
+			drm->mode_config.suspend_state = NULL;
+			drm_fb_helper_set_suspend_unlocked(drm->fb_helper, 0);
+			if (drm->mode_config.poll_enabled)
+				drm_kms_helper_poll_enable(drm);
+		}
 		mutex_unlock(&priv->hpd_pm_lock);
 	} else {
 		DRM_DEBUG("%s[%d]\n", __func__, __LINE__);
