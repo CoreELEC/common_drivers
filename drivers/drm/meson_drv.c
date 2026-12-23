@@ -918,13 +918,19 @@ static int am_meson_drm_pm_freeze(struct device *dev)
 	return ret;
 }
 
-static void am_meson_drm_resume_locked(struct drm_device *drm,
-				       struct drm_atomic_state *state)
+void am_meson_drm_resume_locked(struct drm_device *drm,
+				struct drm_atomic_state *state)
 {
+	struct meson_drm *priv = drm->dev_private;
 	struct drm_modeset_acquire_ctx ctx;
+	struct drm_crtc *crtc;
 	int err;
 
 	DRM_MODESET_LOCK_ALL_BEGIN(drm, ctx, 0, err);
+	/* nonblocking commits run without the locks and still use the states */
+	drm_for_each_crtc(crtc, drm)
+		kthread_flush_worker(&priv->commit_thread[crtc->index].worker);
+
 	drm_mode_config_reset(drm);
 	err = drm_atomic_helper_commit_duplicated_state(state, &ctx);
 	DRM_MODESET_LOCK_ALL_END(drm, ctx, err);

@@ -185,6 +185,8 @@ int meson_connector_dev_unbind(struct drm_device *drm,
 	int type, struct meson_connector_dev *intf);
 
 /*meson mode config atomic func*/
+void am_meson_drm_resume_locked(struct drm_device *drm,
+				struct drm_atomic_state *state);
 int meson_atomic_commit(struct drm_device *dev,
 			     struct drm_atomic_state *state,
 			     bool nonblock);
