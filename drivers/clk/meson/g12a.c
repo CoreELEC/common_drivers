@@ -1257,7 +1257,7 @@ static const struct pll_mult_range g12a_hifi_pll_mult_range = {
  * Internal hifi pll emulation configuration parameters
  */
 static const struct reg_sequence g12a_hifi_init_regs[] = {
-	{ .reg = HHI_HIFI_PLL_CNTL0,	.def = 0x08000000 },
+	{ .reg = HHI_HIFI_PLL_CNTL0,	.def = 0x08010496 },
 	{ .reg = HHI_HIFI_PLL_CNTL1,	.def = 0x00010e56 },
 	{ .reg = HHI_HIFI_PLL_CNTL2,	.def = 0x00000000 },
 	{ .reg = HHI_HIFI_PLL_CNTL3,	.def = 0x6a285c00 },
