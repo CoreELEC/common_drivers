@@ -874,6 +874,14 @@ static void video_keeper_update_keeper_mem(void *mem_handle,
 	}
 }
 
+bool video_keeper_el_kept(u8 layer_id)
+{
+	if (layer_id >= MAX_VD_LAYER)
+		return false;
+	return keep_el_id[layer_id] > 0 || keep_el_head_id[layer_id] > 0 ||
+		keep_el_dw_id[layer_id] > 0;
+}
+
 static int video_keeper_frame_keep_locked(u8 layer_id,
 	struct vframe_s *cur_buf,
 	struct vframe_s *cur_buf_el)

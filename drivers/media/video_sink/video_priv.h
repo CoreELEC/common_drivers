@@ -1068,6 +1068,8 @@ extern int toggle_3d_fa_frame;
 extern bool reverse;
 extern struct vframe_s vf_local[MAX_VD_LAYER];
 extern struct vframe_s vf_local2;
+void release_held_dvel_frame(void);
+bool video_keeper_el_kept(u8 layer_id);
 extern struct vframe_s vf_local_ext[MAX_VD_LAYER];
 
 extern struct vframe_s *cur_dispbuf[MAX_VD_LAYER];

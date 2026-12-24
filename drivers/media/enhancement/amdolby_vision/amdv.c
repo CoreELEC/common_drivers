@@ -9774,6 +9774,18 @@ int amdv_parse_metadata_v2_stb(struct vframe_s *vf,
 			src_format = dv_inst[dv_id].src_format;
 		}
 
+		/*
+		 * A held picture outlives the decoder and its metadata. It is
+		 * still Dolby Vision: keep the setting it is shown with.
+		 */
+		if (toggle_mode != 1 && meta_flag_bl && meta_flag_el &&
+		    get_vframe_src_fmt(vf) == VFRAME_SIGNAL_FMT_DOVI &&
+		    !dv_inst[dv_id].last_total_md_size) {
+			if (debug_dolby & 2)
+				pr_dv_dbg("held vf %p, keep setting\n", vf);
+			return -1;
+		}
+
 		if (src_format != FORMAT_DOVI && is_primesl_frame(vf)) {
 			src_format = FORMAT_PRIMESL;
 			src_bdp = 10;
