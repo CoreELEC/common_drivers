@@ -67,16 +67,6 @@ static int flag_n;
 static int flag_p;
 static int cnt;
 
-static int distinguish_module(void)
-{
-	int vendor_id = 0;
-
-	vendor_id = sdio_get_vendor();
-	pr_info("vendor_id = 0x%x\n", vendor_id);
-
-	return 0;
-}
-
 static ssize_t value_show(struct class *cls,
 	struct class_attribute *attr, char *_buf)
 {
@@ -455,15 +445,13 @@ static int bt_resume(struct platform_device *pdev)
 		flag_p = 0;
 		cnt = 0;
 	}
-	if (!distinguish_module() && get_resume_method() == BT_WAKEUP) {
-		pr_debug("%s:simulate report key\r", __func__);
-		input_event(prdata->pdata->input_dev,
-			EV_KEY, KEY_POWER, 1);
-		input_sync(prdata->pdata->input_dev);
-		input_event(prdata->pdata->input_dev,
-			EV_KEY, KEY_POWER, 0);
-		input_sync(prdata->pdata->input_dev);
-	}
+	/*
+	 * Nothing is reported for BT_WAKEUP: the box is awake already, and the
+	 * key that woke it comes from the remote itself. Android needs a power
+	 * key here to turn its screen on. On Linux that key means "turn off",
+	 * so the box went back to sleep a few seconds after it woke.
+	 */
+
 	if (get_resume_method() == REMOTE_CUS_WAKEUP) {
 		pr_debug("%s:simulate report key\r", __func__);
 		input_event(prdata->pdata->input_dev,
