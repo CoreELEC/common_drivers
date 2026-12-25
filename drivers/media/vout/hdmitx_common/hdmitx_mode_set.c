@@ -178,6 +178,8 @@ static void reset_vinfo(struct vinfo_s *tx_vinfo)
 static int hdmitx_common_pre_enable_mode(struct hdmitx_common *tx_comm,
 					 struct hdmi_format_para *para)
 {
+	unsigned long flags;
+
 	mutex_lock(&tx_comm->valid_mutex);
 	if (tx_comm->ready)
 		HDMITX_ERROR("Should run disable_mode before enable new mode.\n");
@@ -189,8 +191,15 @@ static int hdmitx_common_pre_enable_mode(struct hdmitx_common *tx_comm,
 		tx_comm->skip_phy_setting = true;
 	}
 
+	/*
+	 * A csc change still waiting for vsync was made for the previous mode.
+	 * hdmitx_set_drm_pkt() queues it under the same lock, based on fmt_para.
+	 */
+	spin_lock_irqsave(&tx_comm->edid_spinlock, flags);
 	/*TODO: keep for hw module to read formatpara, remove later.*/
 	memcpy(&tx_comm->fmt_para, para, sizeof(struct hdmi_format_para));
+	tx_comm->csc_config_in_next_frame = false;
+	spin_unlock_irqrestore(&tx_comm->edid_spinlock, flags);
 
 	/*check if vic supported by rx*/
 	if (!hdmitx_edid_validate_mode(&tx_comm->rxcap, tx_comm->fmt_para.vic)) {
