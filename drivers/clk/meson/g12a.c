@@ -615,6 +615,21 @@ static int g12a_sys_pll_notifier_cb(struct notifier_block *nb,
 	}
 }
 
+/* the pll can be off after a deep suspend and set_rate leaves it off */
+static int g12b_cpub_clk_notifier_cb(struct notifier_block *nb,
+				     unsigned long event, void *data)
+{
+	if (event == PRE_RATE_CHANGE && !meson_clk_pll_ops.is_enabled(&g12a_sys_pll.hw) &&
+	    meson_clk_pll_ops.enable(&g12a_sys_pll.hw))
+		return NOTIFY_BAD;
+
+	return NOTIFY_OK;
+}
+
+static struct notifier_block g12b_cpub_clk_nb = {
+	.notifier_call = g12b_cpub_clk_notifier_cb,
+};
+
 static struct g12a_sys_pll_nb_data g12a_sys_pll_nb_data = {
 	.sys_pll = &g12a_sys_pll.hw,
 	.cpu_clk = &g12a_cpu_clk.hw,
@@ -6323,6 +6338,13 @@ static int meson_g12b_dvfs_setup(struct platform_device *pdev)
 				    &g12b_cpub_clk_sys_pll_nb_data.nb);
 	if (ret) {
 		dev_err(&pdev->dev, "failed to register the sys_pll notifier\n");
+		return ret;
+	}
+
+	/* Setup clock notifier for cpub_clk */
+	ret = clk_notifier_register(g12b_cpub_clk.hw.clk, &g12b_cpub_clk_nb);
+	if (ret) {
+		dev_err(&pdev->dev, "failed to register the cpub_clk notifier\n");
 		return ret;
 	}
 
