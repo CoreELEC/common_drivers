@@ -670,6 +670,17 @@ int dvel_swap_frame(struct vframe_s *vf)
 	return ret;
 }
 
+/* the el of a kept frame must not reach the vpp once vd2 bypasses core1 */
+bool drop_kept_el(void)
+{
+	if (cur_dispbuf2 != &vf_local2)
+		return false;
+	cur_dispbuf2 = NULL;
+	dvel_status = false;
+	safe_switch_videolayer(1, false, true);
+	return true;
+}
+
 static void amdolby_vision_proc
 	(struct video_layer_s *layer_1,
 	 struct vpp_frame_par_s *cur_frame_par_1,
@@ -864,6 +875,8 @@ static void amdolby_vision_proc
 				 disp_vf_2, frame_size_2,
 				 toggle_mode_1, toggle_mode_2, pps_state);
 	}
+	if (!is_amdv_on())
+		drop_kept_el();
 }
 #endif
 
@@ -1643,8 +1656,11 @@ void primary_swap_frame(struct video_layer_s *layer,
 		force_toggle = true;
 	}
 
+	if (cur_dispbuf2 == &vf_local2 && !is_local_vf(vf1))
+		cur_dispbuf2 = NULL;
 	if (is_amdv_enable())
-		vf_with_el = has_enhanced_layer(vf);
+		vf_with_el = has_enhanced_layer(vf) ||
+			     cur_dispbuf2 == &vf_local2;
 
 	/* FIXME: need check the pre seq */
 	if (vf->early_process_fun) {

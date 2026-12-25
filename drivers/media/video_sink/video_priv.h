@@ -1090,6 +1090,7 @@ s32 config_dvel_pps(struct video_layer_s *layer,
 s32 config_dvel_blend(struct video_layer_s *layer,
 		      struct blend_setting_s *setting,
 		      struct vframe_s *dvel_vf);
+bool drop_kept_el(void);
 #endif
 
 #ifdef TV_3D_FUNCTION_OPEN
