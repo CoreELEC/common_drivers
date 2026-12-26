@@ -2801,6 +2801,12 @@ static int hdmitx_set_dispmode(struct hdmitx_hw_common *tx_hw, struct hdmi_forma
 		return -1;
 	}
 
+	if (para->vic >= HDMITX_VESA_OFFSET) {
+		para->cs = HDMI_COLORSPACE_RGB;
+		para->cd = COLORDEPTH_24B;
+		HDMITX_INFO("VESA only support RGB format\n");
+	}
+
 	hdmitx_disable_venc();
 
 	hdmitx_set_scdc(hdev);

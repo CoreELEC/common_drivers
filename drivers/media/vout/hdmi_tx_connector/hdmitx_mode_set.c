@@ -565,12 +565,6 @@ int hdmitx_set_display(struct hdmitx_common *tx_comm, enum hdmi_vic video_code)
 
 	HDMITX_DEBUG_VIDEO("%s set VIC = %d\n", __func__, video_code);
 
-	if (video_code >= HDMITX_VESA_OFFSET) {
-		para->cs = HDMI_COLORSPACE_RGB;
-		para->cd = COLORDEPTH_24B;
-		HDMITX_INFO("VESA only support RGB format\n");
-	}
-
 	if (hw_comm->set_disp_mode(hw_comm, para) >= 0) {
 		hdmitx_hw_cntl(hw_comm, AUX_PKT_AVI_CONSTRUCT, NULL, NULL);
 		/* HDMI CT 7-33 DVI Sink, no HDMI VSDB nor any
