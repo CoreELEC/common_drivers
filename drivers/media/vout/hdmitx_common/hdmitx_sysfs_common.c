@@ -1101,7 +1101,8 @@ static ssize_t vesa_cap_show(struct device *dev,
 	for (i = 0; vesa_t[i] && i < VESA_MAX_TIMING; i++) {
 		const struct hdmi_timing *timing = hdmitx_mode_vic_to_hdmi_timing(vesa_t[i]);
 
-		if (timing && timing->vic >= HDMITX_VESA_OFFSET)
+		if (timing && timing->vic >= HDMITX_VESA_OFFSET &&
+		    hdmitx_common_validate_vic(global_tx_common, vesa_t[i]) == 0)
 			pos += snprintf(buf + pos, PAGE_SIZE - pos, "%s\n",
 					timing->name);
 	}
