@@ -95,6 +95,7 @@ struct provider_table_s {
 	char name[PROVIDER_TABLE_NAME_SIZE];
 	struct vframe_provider_s *vframe_provider;
 	bool used;
+	bool leaving;
 } /*vframe_provider_table_t */;
 
 struct vframe_provider_s *vf_provider_alloc(void);
