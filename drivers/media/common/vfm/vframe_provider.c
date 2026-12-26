@@ -102,11 +102,8 @@ int provider_list(char *buf)
 	return len;
 }
 
-/*
- * get vframe provider from the provider list by receiver name.
- *
- */
-struct vframe_provider_s *vf_get_provider_by_name(const char *provider_name)
+static struct vframe_provider_s *find_provider(const char *provider_name,
+					       bool leaving)
 {
 	struct vframe_provider_s *p = NULL;
 	int i;
@@ -120,6 +117,7 @@ struct vframe_provider_s *vf_get_provider_by_name(const char *provider_name)
 			name = provider_table[i].name;
 			if (p && name &&
 				provider_table[i].used &&
+				(leaving || !provider_table[i].leaving) &&
 			    !strncmp(name,
 				     provider_name, namelen)) {
 				if (strlen(name) == namelen ||
@@ -131,6 +129,15 @@ struct vframe_provider_s *vf_get_provider_by_name(const char *provider_name)
 			p = NULL;
 	}
 	return p;
+}
+
+/*
+ * get vframe provider from the provider list by receiver name.
+ *
+ */
+struct vframe_provider_s *vf_get_provider_by_name(const char *provider_name)
+{
+	return find_provider(provider_name, false);
 }
 
 struct vframe_provider_s *vf_get_provider(const char *receiver_name)
@@ -227,8 +234,9 @@ int vf_notify_provider_by_name(const char *provider_name, int event_type,
 			       void *data)
 {
 	int ret = -1;
+	/* a receiver can still ask about the frames of a leaving provider */
 	struct vframe_provider_s *provider =
-		vf_get_provider_by_name(provider_name);
+		find_provider(provider_name, true);
 	if (use_provider(provider)) {
 		if (provider->ops && provider->ops->event_cb) {
 			provider->ops->event_cb(event_type, data,
@@ -287,6 +295,7 @@ int vf_reg_provider(struct vframe_provider_s *prov)
 	for (i = 0; i < MAX_PROVIDER_NUM; i++) {
 		if (!provider_table[i].used) {
 			provider_table[i].used = true;
+			provider_table[i].leaving = false;
 			name_size = strlen(prov->name) + 1;
 			if (name_size > PROVIDER_TABLE_NAME_SIZE) {
 				TABLE_UNLOCK();
@@ -335,10 +344,11 @@ void vf_unreg_provider(struct vframe_provider_s *prov)
 	for (i = 0; i < MAX_PROVIDER_NUM; i++) {
 		TABLE_LOCK();
 		p = provider_table[i].vframe_provider;
-		if (p && !strcmp(p->name, prov->name)) {
+		if (p && !provider_table[i].leaving &&
+		    !strcmp(p->name, prov->name)) {
 			receiver = vf_get_receiver(prov->name);
-			provider_table[i].used = false;
-			provider_table[i].vframe_provider = NULL;
+			/* no new frames, its receivers stop in the event below */
+			provider_table[i].leaving = true;
 			TABLE_UNLOCK();
 			if (p->traceget) {
 				vftrace_free_trace(prov->traceget);
@@ -348,7 +358,6 @@ void vf_unreg_provider(struct vframe_provider_s *prov)
 				vftrace_free_trace(prov->traceput);
 				p->traceput = NULL;
 			}
-			vf_provider_close(prov);
 			if (vfm_debug_flag & 1)
 				pr_err("%s:%s\n", __func__, prov->name);
 			if (receiver && receiver->ops &&
@@ -364,8 +373,11 @@ void vf_unreg_provider(struct vframe_provider_s *prov)
 					   receiver ? receiver->ops : NULL);
 			}
 			TABLE_LOCK();
+			provider_table[i].used = false;
+			provider_table[i].vframe_provider = NULL;
 			vf_update_active_map();
 			TABLE_UNLOCK();
+			vf_provider_close(prov);
 			break;
 		}
 		TABLE_UNLOCK();
