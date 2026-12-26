@@ -523,6 +523,8 @@ static void edid_standard_timing_iii(struct rx_cap *prxcap, u8 *data)
 static void calc_timing(struct rx_cap *prxcap, u8 *data, struct vesa_standard_timing *t)
 {
 	const struct hdmi_timing *standard_timing = NULL;
+	const struct hdmi_timing *dtd_timing;
+	int i;
 
 	if (!prxcap || !data || !t)
 		return;
@@ -546,6 +548,16 @@ static void calc_timing(struct rx_cap *prxcap, u8 *data, struct vesa_standard_ti
 		break;
 	}
 	t->vsync = (data[1] & 0x3f) + 60;
+
+	/* a standard timing only names size and rate, a detailed one is exact */
+	for (i = 0; i < prxcap->dtd_idx; i++) {
+		dtd_timing = hdmitx_mode_vic_to_hdmi_timing(prxcap->dtd[i].vic);
+		if (dtd_timing && dtd_timing->h_active == t->hactive &&
+		    dtd_timing->v_active == t->vactive &&
+		    DIV_ROUND_CLOSEST_ULL(hdmi_timing_vrefresh(dtd_timing), 1000) == t->vsync)
+			return;
+	}
+
 	standard_timing = hdmitx_mode_match_vesa_timing(t);
 	if (standard_timing) {
 		/* prefer 16x9 mode */
@@ -2604,8 +2616,8 @@ int hdmitx_edid_parse(struct rx_cap *prxcap, u8 *edid_buf)
 	 * VDB parse, so that to not affect VDB index which
 	 * will be used in Y420CMDB map
 	 */
-	edid_standard_timing(prxcap, &edid_buf[0x26], 8);
 	edid_parseceatiming(prxcap, &edid_buf[0x36]);
+	edid_standard_timing(prxcap, &edid_buf[0x26], 8);
 /*
  * Because DTDs are not able to represent some Video Formats, which can be
  * represented as SVDs and might be preferred by Sinks, the first DTD in the
