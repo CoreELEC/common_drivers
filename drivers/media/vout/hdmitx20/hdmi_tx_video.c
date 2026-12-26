@@ -67,8 +67,9 @@ int hdmitx_set_display(struct hdmitx_dev *hdev, enum hdmi_vic videocode)
 	HDMITX_DEBUG_VIDEO("%s set VIC = %d\n", __func__, videocode);
 
 	if (para) {
-		if (videocode >= HDMITX_VESA_OFFSET && para->cs != HDMI_COLORSPACE_RGB) {
-			HDMITX_ERROR("VESA only support RGB format\n");
+		if (videocode >= HDMITX_VESA_OFFSET &&
+		    (para->cs != HDMI_COLORSPACE_RGB || para->cd != COLORDEPTH_24B)) {
+			HDMITX_ERROR("VESA only support RGB 8bit format\n");
 			para->cs = HDMI_COLORSPACE_RGB;
 			para->cd = COLORDEPTH_24B;
 		}
