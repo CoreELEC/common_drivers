@@ -99,14 +99,7 @@ static int is_dvi_device(struct rx_cap *prxcap)
 
 int hdmitx21_set_display(struct hdmitx_dev *hdev, enum hdmi_vic videocode)
 {
-	struct hdmi_format_para *param = &hdev->tx_comm.fmt_para;
 	int ret = -1;
-
-	if (videocode >= HDMITX_VESA_OFFSET) {
-		param->cs = HDMI_COLORSPACE_RGB;
-		param->cd = COLORDEPTH_24B;
-		HDMITX_INFO("VESA only support RGB format\n");
-	}
 
 	if (hdev->tx_hw.base.setdispmode(&hdev->tx_hw.base) >= 0) {
 		construct_avi_packet(hdev);
