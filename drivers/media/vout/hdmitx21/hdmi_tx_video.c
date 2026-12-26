@@ -59,6 +59,8 @@ static void construct_avi_packet(struct hdmitx_dev *hdev)
 		if (!hdev->frl_rate)
 			/* TODO, clear under FRL */
 			info->video_code = 0;
+	if (para->timing.vic >= HDMITX_VESA_OFFSET)
+		info->video_code = 0;
 	/* refer to CTA-861-H Page 69 */
 	if (info->video_code >= 128)
 		info->version = 3;
