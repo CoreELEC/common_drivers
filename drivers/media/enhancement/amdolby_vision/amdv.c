@@ -2182,6 +2182,13 @@ static inline struct vframe_s *dvel_vf_get(void)
 	return vf;
 }
 
+static bool dvel_decoder_active(void)
+{
+	char *provider = vf_get_provider_name(DVEL_RECV_NAME);
+
+	return provider && !strcmp(provider, "dveldec");
+}
+
 static struct vframe_s *dv_vf[16][2];
 static void *metadata_parser;
 static bool metadata_parser_reset_flag;
@@ -9531,6 +9538,7 @@ int amdv_parse_metadata_v2_stb(struct vframe_s *vf,
 	bool dump_emp = false;
 	bool dv_vsem = false;
 	bool el_flag = 0;
+	bool el_missing = false;
 	bool el_halfsize_flag = 1;
 	u32 w = 0xffff;
 	u32 h = 0xffff;
@@ -9836,9 +9844,14 @@ int amdv_parse_metadata_v2_stb(struct vframe_s *vf,
 		dvel_provider = vf_get_provider_name(DVEL_RECV_NAME);
 		if (req.dv_enhance_exist && toggle_mode == 1 &&
 		    dvel_provider && !strcmp(dvel_provider, "dveldec")) {
-			el_vf = dvel_vf_get();
+			/* leave a later picture's enhancement in the queue */
+			el_vf = dvel_vf_peek();
 			if (el_vf &&  (el_vf->pts_us64 == vf->pts_us64 ||
-			    !(dolby_vision_flags & FLAG_CHECK_ES_PTS))) {
+			    !(dolby_vision_flags & FLAG_CHECK_ES_PTS)))
+				el_vf = dvel_vf_get();
+			else
+				el_missing = true;
+			if (el_vf && !el_missing) {
 				if (debug_dolby & 2)
 					pr_dv_dbg("+++ get bl(%p-%lld) with el(%p-%lld) +++\n",
 						vf, vf->pts_us64,
@@ -9911,7 +9924,11 @@ int amdv_parse_metadata_v2_stb(struct vframe_s *vf,
 			amdvdolby_vision_vf_add(vf, NULL);
 		}
 
-		if (req.dv_enhance_exist)
+		if (!toggle_mode && dvel_decoder_active() &&
+		    !amdv_vf_peek_el(vf))
+			el_missing = true;
+		/* do not compose with an enhancement plane that is not there */
+		if (req.dv_enhance_exist && !el_missing)
 			el_flag = 1;
 
 		if (toggle_mode != 2) {
@@ -11588,6 +11605,19 @@ int amdv_wait_metadata_v2(struct vframe_s *vf, enum vd_path_e vd_path)
 				return 1;
 			}
 		}
+	}
+
+	/*
+	 * The layers are paired by order. A base picture shown before its
+	 * enhancement picture is out of the decoder is composed with nothing,
+	 * and shifts every later pair by one. Wait, as amdv_wait_metadata_v1 does.
+	 */
+	if (vd_path == VD1_PATH && dvel_decoder_active() &&
+	    is_dovi_dual_layer_frame(vf) && !dvel_vf_peek()) {
+		if (debug_dolby & 2)
+			pr_dv_dbg("=== bl wait el(%p-%lld) ===\n",
+				     vf, vf->pts_us64);
+		return 1;
 	}
 
 	if (!dv_inst[dv_id].amdv_wait_init && !dv_core1[layer_id].core1_on) {
