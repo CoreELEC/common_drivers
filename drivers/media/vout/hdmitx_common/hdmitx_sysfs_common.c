@@ -986,7 +986,7 @@ static ssize_t disp_cap_3d_show(struct device *dev,
 
 	for (i = 0; i < vic_len; i++) {
 		vic = edid_vics[i];
-		if (vic == HDMI_0_UNKNOWN)
+		if (vic == HDMI_0_UNKNOWN || vic >= VIC_MAX_NUM)
 			continue;
 
 		if (vic == HDMI_2_720x480p60_4x3 ||
