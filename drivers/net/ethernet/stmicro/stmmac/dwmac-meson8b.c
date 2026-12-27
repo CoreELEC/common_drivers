@@ -1134,6 +1134,13 @@ static int meson8b_restore(struct device *dev)
 	return ret;
 }
 
+static void meson8b_resume_rgmii_phy(struct phy_device *phydev)
+{
+	/* the dma reset needs the rx clock of the phy */
+	if (phydev && phy_interface_is_rgmii(phydev) && phydev->suspended)
+		phy_resume(phydev);
+}
+
 static int meson8b_resume(struct device *dev)
 {
 	struct net_device *ndev = dev_get_drvdata(dev);
@@ -1165,6 +1172,8 @@ static int meson8b_resume(struct device *dev)
 			ret = amlogic_serdes_resume(priv);
 			if (ret < 0)
 				return ret;
+
+			meson8b_resume_rgmii_phy(phydev);
 		}
 		ret = stmmac_resume(dev);
 		/* The following code fixes the tx exception issue after resume */
@@ -1228,6 +1237,8 @@ static int meson8b_resume(struct device *dev)
 				/*our phy not support wol by now*/
 				if (phydev)
 					phydev->irq_suspended = 0;
+
+				meson8b_resume_rgmii_phy(phydev);
 				ret = stmmac_resume(dev);
 			}
 			/* only for eth reset or txhd2.
