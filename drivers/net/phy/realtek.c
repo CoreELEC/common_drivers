@@ -353,6 +353,11 @@ static int rtl8211f_config_init(struct phy_device *phydev)
 		return ret;
 	}
 
+	/* pad isolation set for wol survives a reboot */
+	ret = phy_modify_paged(phydev, 0xd8a, 0x13, BIT(15), 0);
+	if (ret < 0)
+		return ret;
+
 	switch (phydev->interface) {
 	case PHY_INTERFACE_MODE_RGMII:
 		val_txdly = 0;
