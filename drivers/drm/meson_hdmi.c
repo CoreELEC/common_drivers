@@ -464,6 +464,9 @@ meson_hdmitx_add_alter_mode(struct drm_connector *connector,
 	struct drm_device *dev = connector->dev;
 	int vrefresh;
 
+	if (vic >= HDMITX_VESA_OFFSET)
+		return NULL;
+
 	clock1 = mode->clock;
 	clock2 = cea_mode_alternate_clock(mode);
 
