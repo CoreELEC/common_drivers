@@ -2700,6 +2700,13 @@ inline unsigned int get_pin_status(void)
 {
 	unsigned int reg;
 
+	/* Not every device tree has the pad registers (mesont7c.dtsi). TM2 and
+	 * TXHD2 don't need them.
+	 */
+	if (!cec_dev->pad_reg && cec_dev->plat_data->chip_id != CEC_CHIP_TM2 &&
+	    cec_dev->plat_data->chip_id != CEC_CHIP_TXHD2)
+		return 0xFF;
+
 	switch (cec_dev->plat_data->chip_id) {
 	case CEC_CHIP_SC2:
 	case CEC_CHIP_S4:
