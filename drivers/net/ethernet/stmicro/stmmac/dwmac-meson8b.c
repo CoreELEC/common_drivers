@@ -816,6 +816,10 @@ static int meson8b_resume(struct device *dev)
 		} else {
 			if (dwmac->data->resume)
 				dwmac->data->resume(dwmac);
+
+			/* the dma reset needs the rx clock of the phy */
+			if (phy_interface_is_rgmii(phydev) && phydev->suspended)
+				phy_resume(phydev);
 		}
 		/*our phy not support wol by now*/
 		if (phydev)
