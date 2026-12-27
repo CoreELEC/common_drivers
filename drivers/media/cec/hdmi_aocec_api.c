@@ -2772,6 +2772,9 @@ inline unsigned int get_pin_status(void)
 	switch (cec_dev->plat_data->chip_id) {
 	case CEC_CHIP_SC2:
 	case CEC_CHIP_S4:
+	case CEC_CHIP_S6:
+	case CEC_CHIP_S7:
+	case CEC_CHIP_S7D:
 		/* GPIOH_3 */
 		reg = read_pad_reg(PADCTRL_GPIOH_I);
 		reg = (reg >> 3) & 0x1;
@@ -2781,6 +2784,11 @@ inline unsigned int get_pin_status(void)
 		/* GPIOH_3 */
 		reg = read_pad_reg(PADCTRL_GPIOH_I_S5);
 		reg = (reg >> 3) & 0x1;
+		break;
+	case CEC_CHIP_A9:
+		/* GPIOD_14 */
+		reg = read_pad_reg(PADCTRL_GPIOD_I_A9);
+		reg = (reg >> 14) & 0x1;
 		break;
 	case CEC_CHIP_T7:
 		/* GPIOW_12 CEC_A */

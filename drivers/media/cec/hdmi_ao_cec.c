@@ -382,6 +382,35 @@ static bool check_physical_addr_valid(int timeout)
 	return true;
 }
 
+/*
+ * A device makes sure that the line is inactive before it sends (HDMI 1.3,
+ * CEC 9). CEC B counts the signal free time after a frame by itself, but when it
+ * is started in the middle of a frame it fails at once, and it can lose the
+ * frame it was receiving, such as the <Standby> of the TV. So wait for the end
+ * of the frame: inside one the line is never high for longer than 2.4 ms.
+ * The readings are counted, not the time, as the task may be held up between two.
+ */
+#define CEC_LINE_FREE_READINGS	12
+#define CEC_LINE_FREE_TIMEOUT	1000	/* ms, a full frame takes 390 */
+
+static int cecb_wait_line_free(void)
+{
+	unsigned long end = jiffies + msecs_to_jiffies(CEC_LINE_FREE_TIMEOUT);
+	unsigned int level;
+	int high = 0;
+
+	while (high < CEC_LINE_FREE_READINGS) {
+		level = get_pin_status();
+		if (level == 0xff)	/* not known for this chip */
+			return 0;
+		high = level ? high + 1 : 0;
+		if (!level && time_after(jiffies, end))
+			return -EBUSY;
+		usleep_range(250, 350);
+	}
+	return 0;
+}
+
 /* Return value: < 0: fail, > 0: success */
 int cec_ll_tx(const unsigned char *msg, unsigned char len, unsigned char signal_free_time)
 {
@@ -452,6 +481,11 @@ try_again:
 			mutex_unlock(&cec_dev->cec_tx_mutex);
 			return CEC_FAIL_BUSY;
 		}
+	}
+	if (cec_sel == CEC_B && cecb_wait_line_free()) {
+		CEC_ERR("bus conflict too long\n");
+		mutex_unlock(&cec_dev->cec_tx_mutex);
+		return CEC_FAIL_BUSY;
 	}
 	if (cec_sel == CEC_B)
 		ret = cecb_trigger_tx(msg, len, signal_free_time);

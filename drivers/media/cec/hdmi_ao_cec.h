@@ -281,6 +281,9 @@ struct cec_msg_last {
 /*T6W 0xfe004050*/
 #define PADCTRL_GPIOW_I_T6W 0x50
 
+/* A9 0xffa0405c */
+#define PADCTRL_GPIOD_I_A9 0x5c
+
 enum cec_reg_group {
 	cec_reg_group_old = 0,
 	cec_reg_group_a1,
