@@ -169,6 +169,7 @@
 &ethmac {
 	wol = <0>;
 	/delete-property/ mac_wol;
+	/delete-property/ mdns_wkup;
 };
 
 &drm_subsystem {
