@@ -3385,6 +3385,23 @@ static void aml_cec_pm_complete(struct device *dev)
 	CEC_ERR("%s\n", __func__);
 }
 
+/* The kernel and the power firmware take turns with the CEC controller, and each
+ * sets it up anew. Let a message that is on the line come to its end first. The
+ * controller can hold one message by itself. Once the firmware has decided to
+ * wake the system it no longer reads that, and the interrupt came before the
+ * kernel was back. So read it here, or it is lost.
+ */
+static void cecb_finish_rx(void)
+{
+	if (ee_cec != CEC_B)
+		return;
+	cecb_wait_line_free();
+	disable_irq(cec_dev->irq_cecb);
+	if (hdmirx_cec_read(DWC_CEC_LOCK))
+		cecb_irq_handle();
+	enable_irq(cec_dev->irq_cecb);
+}
+
 static int aml_cec_suspend_noirq(struct device *dev)
 {
 	int ret = 0;
@@ -3403,6 +3420,7 @@ static int aml_cec_suspend_noirq(struct device *dev)
 		/* uboot use logic addr saved in AO_DEBUG_REG1
 		 * or transferred by mailbox
 		 */
+		cecb_finish_rx();
 		if (cec_dev->cec_num > ENABLE_ONE_CEC)
 			cec_clear_all_logical_addr(CEC_B);
 		else
@@ -3510,6 +3528,7 @@ static int aml_cec_resume_noirq(struct device *dev)
 			cec_store_msg_to_buff(cec_dev->cec_wk_as_msg[0],
 					      &cec_dev->cec_wk_as_msg[1]);
 	}
+	cecb_finish_rx();
 	cec_pre_init();
 	if (!IS_ERR(cec_dev->dbg_dev->pins->default_state))
 		ret = pinctrl_pm_select_default_state(cec_dev->dbg_dev);
