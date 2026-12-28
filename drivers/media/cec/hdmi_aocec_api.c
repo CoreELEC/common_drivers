@@ -2769,6 +2769,11 @@ inline unsigned int get_pin_status(void)
 {
 	unsigned int reg;
 
+	/* GPIOH_3 on G12A, G12B and SM1 */
+	if (cec_dev->plat_data->line_reg == 1)
+		return (read_periphs(PREG_PAD_GPIO3_I) >>
+			cec_dev->plat_data->line_bit) & 0x1;
+
 	/* Not every device tree has the pad registers (mesont7c.dtsi). TM2 and
 	 * TXHD2 don't need them.
 	 */
