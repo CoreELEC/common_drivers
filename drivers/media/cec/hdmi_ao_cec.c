@@ -40,6 +40,7 @@
 #include <linux/random.h>
 #include <linux/pm_wakeup.h>
 #include <linux/suspend.h>
+#include <linux/psci.h>
 #include <linux/pm_wakeirq.h>
 #include <linux/pm.h>
 #include <linux/poll.h>
@@ -228,6 +229,31 @@ static void cec_check_selected(const unsigned char *msg, unsigned int len)
 	pm_system_wakeup();
 }
 
+/* woken by nothing but a route report, and not asleep again yet */
+static bool cec_sleeping_on;
+/* the power key was pressed in that time */
+static bool cec_power_key;
+
+/* The power key wakes the box while the firmware listens, so it does that too
+ * while the kernel decides whether to sleep on. The key has done its work then.
+ * A program would take it for the next press and switch the box off again.
+ */
+static bool cec_check_power_key(const unsigned char *msg, unsigned int len)
+{
+	if (!READ_ONCE(cec_sleeping_on) || len < 3 ||
+	    msg[1] != CEC_OC_USER_CONTROL_PRESSED ||
+	    (msg[2] != 0x40 && msg[2] != 0x6d))
+		return false;
+	if (!READ_ONCE(cec_power_key)) {
+		CEC_ERR("power key, not sleeping on\n");
+		WRITE_ONCE(cec_power_key, true);
+	}
+	pm_system_wakeup();
+	/* a reader that a message before it has woken gets this one otherwise */
+	rx_len = 0;
+	return true;
+}
+
 static void cec_selection_read(const unsigned char *msg, unsigned int len)
 {
 	if (cec_is_selection(msg, len))
@@ -236,6 +262,8 @@ static void cec_selection_read(const unsigned char *msg, unsigned int len)
 #else
 static inline void cec_check_selected(const unsigned char *msg,
 				      unsigned int len) {}
+static inline bool cec_check_power_key(const unsigned char *msg,
+				       unsigned int len) { return false; }
 static inline void cec_selection_read(const unsigned char *msg,
 				      unsigned int len) {}
 #endif
@@ -269,11 +297,13 @@ void cecb_irq_handle(void)
 	if ((intr_cec & CEC_IRQ_RX_EOM) || lock) {
 		cecb_pick_msg(rx_msg, &rx_len);
 		dprintk(L_2, "RX_EOM\n");
-		cec_check_selected(rx_msg, rx_len);
-		cec_store_msg_to_buff(rx_len, rx_msg);
-		cec_new_msg_push();
-		dwork = &cec_dev->cec_work;
-		mod_delayed_work(cec_dev->cec_thread, dwork, 0);
+		if (!cec_check_power_key(rx_msg, rx_len)) {
+			cec_check_selected(rx_msg, rx_len);
+			cec_store_msg_to_buff(rx_len, rx_msg);
+			cec_new_msg_push();
+			dwork = &cec_dev->cec_work;
+			mod_delayed_work(cec_dev->cec_thread, dwork, 0);
+		}
 	}
 
 	/* TX error irq flags */
@@ -433,6 +463,8 @@ static void ceca_tasklet_pro(unsigned long arg)
 		if ((-1) == ceca_rx_irq_handle(rx_msg, &rx_len))
 			return;
 
+		if (cec_check_power_key(rx_msg, rx_len))
+			return;
 		cec_check_selected(rx_msg, rx_len);
 		cec_store_msg_to_buff(rx_len, rx_msg);
 		cec_new_msg_push();
@@ -2112,6 +2144,29 @@ static char *aml_cec_class_devnode(struct device *dev, umode_t *mode)
 	return NULL;
 }
 
+#ifdef CONFIG_PM
+/* 1: while the box sleeps, only the TV can wake it by a change of the route. A
+ * receiver or switch that reports its own input does not. 0: both do.
+ */
+static bool cec_wake_tv_only;
+/* AO_DEBUG_REG1 as the power firmware got it for the last sleep */
+static unsigned int cec_firmware_addr;
+
+static ssize_t wake_tv_only_show(struct class *cla,
+				 struct class_attribute *attr, char *buf)
+{
+	return sprintf(buf, "%d\n", cec_wake_tv_only);
+}
+
+static ssize_t wake_tv_only_store(struct class *cla,
+				  struct class_attribute *attr,
+				  const char *buf, size_t count)
+{
+	return kstrtobool(buf, &cec_wake_tv_only) ? -EINVAL : count;
+}
+static CLASS_ATTR_RW(wake_tv_only);
+#endif
+
 static CLASS_ATTR_WO(cmd);
 static CLASS_ATTR_WO(cmda);
 static CLASS_ATTR_WO(cmdb);
@@ -2137,6 +2192,9 @@ static CLASS_ATTR_RO(port_info);
 static CLASS_ATTR_RO(dump_status);
 
 static struct attribute *aocec_class_attrs[] = {
+#ifdef CONFIG_PM
+	&class_attr_wake_tv_only.attr,
+#endif
 	&class_attr_cmd.attr,
 	&class_attr_cmda.attr,
 	&class_attr_cmdb.attr,
@@ -2710,6 +2768,10 @@ static void cec_func_init(unsigned int cec_func_config)
 	cec_config(cec_func, 1);
 }
 
+#ifdef CONFIG_PM
+static bool cec_suspend_again(void);
+#endif
+
 static int aml_cec_probe(struct platform_device *pdev)
 {
 	struct device *cdev;
@@ -3199,6 +3261,7 @@ static int aml_cec_probe(struct platform_device *pdev)
 	cec_irq_enable(true);
 #ifdef CONFIG_PM
 	register_pm_notifier(&cec_pm_nb);
+	psci_set_suspend_again(cec_suspend_again);
 #endif
 	/* still check bus by default, maybe not necessary */
 	cec_dev->sw_chk_bus = false;
@@ -3346,6 +3409,7 @@ static int cec_pm_notify(struct notifier_block *nb, unsigned long event,
 		cec_selected_unread = 0;
 		break;
 	case PM_POST_SUSPEND:
+		WRITE_ONCE(cec_sleeping_on, false);
 		WRITE_ONCE(cec_pm_transition, false);
 		if (READ_ONCE(cec_selected_in_transition)) {
 			WRITE_ONCE(cec_selected_in_transition, false);
@@ -3414,6 +3478,7 @@ static int aml_cec_suspend_noirq(struct device *dev)
 	}
 	#endif
 	cec_save_mail_box();
+	cec_firmware_addr = read_ao(AO_DEBUG_REG1);
 	cec_dev->cec_info.power_status = CEC_PW_STANDBY;
 	cec_dev->cec_suspend = CEC_PW_STANDBY;
 	if (!READ_ONCE(cec_selected_in_transition)) {
@@ -3423,6 +3488,59 @@ static int aml_cec_suspend_noirq(struct device *dev)
 	cec_dev->framework_on = 0;
 	CEC_INFO("%s\n", __func__);
 	return 0;
+}
+
+/* The TV can answer a route report with <Set Stream Path>. Listen for it that long
+ * before the box sleeps again.
+ */
+#define CEC_TV_ANSWER_MS	3000
+
+/* The firmware wakes the box for <Set Stream Path>, <Routing Change> and
+ * <Routing Information> with its address. The TV selects a source with the first,
+ * and sends <Routing Change> directly before it when the user changes the input.
+ * From another device the last two only tell which way a receiver or switch
+ * points, also when it has just been turned on and the TV shows something else.
+ */
+static bool cec_woken_by_report(void)
+{
+	const unsigned char *msg = cec_dev->cec_wk_otp_msg;
+
+	return cec_dev->wakeup_reason == CEC_WAKEUP && msg[0] >= 2 &&
+	       (msg[2] == CEC_OC_ROUTING_INFORMATION ||
+		(msg[2] == CEC_OC_ROUTING_CHANGE && (msg[1] >> 4)));
+}
+
+static bool cec_suspend_again(void)
+{
+	const unsigned char *msg = cec_dev->cec_wk_otp_msg;
+	unsigned long end = jiffies + msecs_to_jiffies(CEC_TV_ANSWER_MS);
+
+	if (!READ_ONCE(cec_sleeping_on))
+		return false;
+	/* Interrupts that came in while the system woke up, of a Wi-Fi chip for
+	 * example, would abort the next suspend. Those from now on still do, and
+	 * so do a selection and the power key.
+	 */
+	pm_wakeup_clear(0);
+	while (!READ_ONCE(cec_selected_in_transition) &&
+	       !READ_ONCE(cec_power_key)) {
+		if (time_after(jiffies, end)) {
+			/* The programs are frozen. After the next wake it would be
+			 * too late for what came in, a <Standby> for example.
+			 */
+			new_msg = 0;
+			reinit_completion(&cec_dev->rx_ok);
+			/* the resume cleared the logical address, without it the
+			 * firmware would not hear messages to the box only
+			 */
+			write_ao(AO_DEBUG_REG1, cec_firmware_addr);
+			CEC_ERR("woken by %02x:%02x, not selected by the TV, sleeping on\n",
+				msg[1], msg[2]);
+			return true;
+		}
+		msleep(20);
+	}
+	return false;
 }
 
 static void cec_get_wk_msg(void)
@@ -3501,6 +3619,9 @@ static int aml_cec_resume_noirq(struct device *dev)
 		/* disable all logical address */
 		/*cec_dev->cec_info.addr_enable = 0;*/
 	}
+	WRITE_ONCE(cec_power_key, false);
+	WRITE_ONCE(cec_sleeping_on,
+		   READ_ONCE(cec_wake_tv_only) && cec_woken_by_report());
 	/* store and push otp/active source msg from uboot */
 	if (cec_dev->wakeup_reason == CEC_WAKEUP) {
 		if (cec_dev->cec_wk_otp_msg[0] > 0)
