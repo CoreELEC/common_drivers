@@ -1759,6 +1759,21 @@ static ssize_t hdmitx_cec_write(struct file *f, const char __user *buf,
 		memcpy(cec_dev->cec_info.osd_name, &tempbuf[2], (size - 2));
 		cec_dev->cec_info.osd_name[15] = (size - 2);
 	}
+	/* the firmware answers <Give Device Vendor ID> while the box sleeps */
+	if (tempbuf[1] == CEC_OC_DEVICE_VENDOR_ID && size == 5)
+		cec_dev->cec_info.vendor_id = (tempbuf[2] << 16) |
+			(tempbuf[3] << 8) | tempbuf[4];
+	/* and <Give Physical Address>. The display is not connected while the TV
+	 * shows another input, but the player knows the address from before. A
+	 * connected display sets it again.
+	 */
+	if (tempbuf[1] == CEC_OC_REPORT_PHYSICAL_ADDRESS && size == 5 &&
+	    cec_dev->dev_type != CEC_TV_ADDR) {
+		unsigned int known = cec_config2_phyaddr(0, 0);
+
+		if (!known || known == 0xffff)
+			cec_config2_phyaddr((tempbuf[2] << 8) | tempbuf[3], 1);
+	}
 
 	cec_cfg = cec_config(0, 0);
 	if (cec_cfg & CEC_FUNC_CFG_CEC_ON) {
@@ -3290,6 +3305,23 @@ static int aml_cec_remove(struct platform_device *pdev)
 }
 
 #ifdef CONFIG_PM
+/* The power firmware listens to the CEC bus while the box sleeps. It answers
+ * <Give Physical Address> with the address in AO_DEBUG_REG1, and wakes the box
+ * when that address is selected. The register is only written when a display is
+ * connected, so it can still be 0, the address of the TV itself. Use what the
+ * EDID says then, or F.F.F.F, which stands for "no address".
+ */
+static void cec_phy_addr_to_firmware(void)
+{
+	unsigned int phy_addr = cec_config2_phyaddr(0, 0);
+
+	if (cec_dev->dev_type == CEC_TV_ADDR ||
+	    (phy_addr && phy_addr != 0xffff))
+		return;
+	phy_addr = cec_get_cur_phy_addr();
+	cec_config2_phyaddr(phy_addr ? phy_addr : 0xffff, 1);
+}
+
 static int aml_cec_pm_prepare(struct device *dev)
 {
 	unsigned int i, j;
@@ -3427,6 +3459,7 @@ static int aml_cec_suspend_noirq(struct device *dev)
 			cec_clear_all_logical_addr(ee_cec);
 		if (!IS_ERR(cec_dev->dbg_dev->pins->sleep_state))
 			ret = pinctrl_pm_select_sleep_state(cec_dev->dbg_dev);
+		cec_phy_addr_to_firmware();
 	}
 	#ifdef CEC_FREEZE_WAKE_UP
 	}
