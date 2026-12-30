@@ -22,7 +22,7 @@
 
 #define MAX_SPEED_HZ 1000000 /* 1 MHz */
 #define BITS_PER_WORD 8
-#define NO_RGB_COLOR 0x00000000
+#define NO_RGB_COLOR 0x00000000 /* brightness + RGB */
 #define MAX_BRIGHTNESS 9
 
 struct sk9822 {
@@ -62,6 +62,7 @@ static inline void setmosi(struct spi_device *spi, int is_on)
 
 static inline int getmiso(struct spi_device *spi)
 {
+	return 0; /* this function is unused here */
 }
 
 static inline void spidelay(unsigned int nsecs)
@@ -175,8 +176,8 @@ static ssize_t color_store(struct device *dev, struct device_attribute *attr,
 	u8 blue;
 	int ret;
 
-	ret = sscanf(buf, "%d %02x %02x %02x", &brightness, &red, &green,
-		     &blue);
+	ret = sscanf(buf, "%hhu %2hhx %2hhx %2hhx", &brightness, &red,
+		     &green, &blue);
 	if (ret != 4) {
 		dev_err(dev, "Wrong number of arguments\n");
 		return -EINVAL;
@@ -193,7 +194,7 @@ static ssize_t color_store(struct device *dev, struct device_attribute *attr,
 	color[2] = green; /* G */
 	color[3] = blue; /* B */
 
-	dev_info(dev, "%s color stored as %d %02x %02x %02x\n", attr->attr.name,
+	dev_info(dev, "%s color stored as %u %02x %02x %02x\n", attr->attr.name,
 		 brightness, red, green, blue);
 
 	/* apply if active color */
@@ -206,12 +207,13 @@ static ssize_t color_store(struct device *dev, struct device_attribute *attr,
 static void parse_dt_color(struct device *dev, const char *name, u8 *dst,
 			   size_t size)
 {
+	const __be32 no_rgb_color = cpu_to_be32(NO_RGB_COLOR);
 	int ret;
 
 	ret = of_property_read_u8_array(dev->of_node, name, dst, size);
 	if (ret < 0) {
 		dev_warn(dev, "Failed to get %s GPIO: %d\n", name, ret);
-		memcpy(dst, NO_RGB_COLOR, size);
+		memcpy(dst, &no_rgb_color, size);
 	}
 
 	if (dst[0] > MAX_BRIGHTNESS)
@@ -223,7 +225,7 @@ static void parse_dt_gpio(struct device *dev, const char *name,
 {
 	*gpio = devm_gpiod_get(dev, name, flags);
 	if (IS_ERR(*gpio))
-		dev_err(dev, "Failed to get %s GPIO: %d\n", name,
+		dev_err(dev, "Failed to get %s GPIO: %ld\n", name,
 			PTR_ERR(*gpio));
 }
 
