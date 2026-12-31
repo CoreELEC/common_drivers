@@ -14152,6 +14152,8 @@ EXPORT_SYMBOL(get_amdv_status);
 void set_amdv_enable(bool enable)
 {
 	dolby_vision_enable = enable;
+	if (!enable)
+		clear_dolby_vision_wait();
 }
 EXPORT_SYMBOL(set_amdv_enable);
 
