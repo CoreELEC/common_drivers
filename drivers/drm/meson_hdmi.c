@@ -2163,11 +2163,8 @@ static int meson_hdmitx_encoder_atomic_check(struct drm_encoder *encoder,
 		hdmitx_state->frac_rate_policy = common->frac_rate_policy;
 	}
 
-	/*The recovery mode not have composer to set attr*/
-	if ((!meson_crtc_state->uboot_mode_init && am_hdmi_info.recovery_mode) ||
-	    (get_hdr_policy() == 1) || (get_amdv_policy() == AMDV_FORCE_OUTPUT_MODE))
-		meson_hdmitx_decide_color_attr(common, meson_crtc_state,
-						 attr, sequence_id);
+	meson_hdmitx_decide_color_attr(common, meson_crtc_state,
+				       attr, sequence_id);
 
 	build_hdmitx_attr_str(attr_str, attr->colorformat, attr->bitdepth);
 
